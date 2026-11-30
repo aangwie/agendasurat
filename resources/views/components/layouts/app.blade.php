@@ -17,6 +17,7 @@
                 ['title' => 'Surat Keluar', 'icon' => 'paper-airplane', 'route' => 'surat-keluar.index'],
                 ['title' => 'Surat Tugas', 'icon' => 'clipboard-document-list', 'route' => 'surat-tugas.index'],
                 ['title' => 'Agenda', 'icon' => 'calendar', 'route' => 'agenda.index'],
+                ['title' => 'Jadwal Kegiatan', 'icon' => 'bell', 'route' => 'jadwal-kegiatan.index'],
                 ['title' => 'Klasifikasi', 'icon' => 'folder', 'route' => 'klasifikasi.index'],
                 ['title' => 'Laporan', 'icon' => 'chart-bar', 'route' => 'laporan.index'],
             ],
@@ -27,6 +28,7 @@
             'adminOnly' => true,
             'items' => [
                 ['title' => 'Profil Instansi', 'icon' => 'building-office', 'route' => 'profil-instansi.edit'],
+                ['title' => 'Data Pegawai', 'icon' => 'user', 'route' => 'pegawai.index'],
                 ['title' => 'Pengguna', 'icon' => 'users', 'route' => 'pengguna.index'],
                 ['title' => 'Whatsapp Gateway', 'icon' => 'whatsapp', 'route' => 'whatsapp.index'],
                 ['title' => 'Pengaturan', 'icon' => 'cog', 'route' => 'pengaturan.index'],

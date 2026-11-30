@@ -5,8 +5,10 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncomingLetterController;
 use App\Http\Controllers\InstitutionProfileController;
+use App\Http\Controllers\JadwalKegiatanController;
 use App\Http\Controllers\LetterClassificationController;
 use App\Http\Controllers\OutgoingLetterController;
+use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TaskLetterController;
@@ -59,6 +61,12 @@ Route::middleware('auth')->group(function () {
     Route::middleware('admin')->group(function () {
         Route::get('profil-instansi', [InstitutionProfileController::class, 'edit'])->name('profil-instansi.edit');
         Route::put('profil-instansi', [InstitutionProfileController::class, 'update'])->name('profil-instansi.update');
+
+        // Data pegawai (admin) — bidang diambil dari data pengguna.
+        Route::get('pegawai', [PegawaiController::class, 'index'])->name('pegawai.index');
+        Route::post('pegawai', [PegawaiController::class, 'store'])->name('pegawai.store');
+        Route::put('pegawai/{pegawai}', [PegawaiController::class, 'update'])->name('pegawai.update');
+        Route::delete('pegawai/{pegawai}', [PegawaiController::class, 'destroy'])->name('pegawai.destroy');
 
         Route::get('pengguna', [UserController::class, 'index'])->name('pengguna.index');
         Route::post('pengguna', [UserController::class, 'store'])->name('pengguna.store');
@@ -129,6 +137,12 @@ Route::middleware('auth')->group(function () {
     Route::post('agenda', [AgendaController::class, 'store'])->name('agenda.store');
     Route::put('agenda/{agenda}', [AgendaController::class, 'update'])->name('agenda.update');
     Route::delete('agenda/{agenda}', [AgendaController::class, 'destroy'])->name('agenda.destroy');
+
+    // Jadwal kegiatan + notifikasi WhatsApp (langsung & pengingat H-1).
+    Route::get('jadwal-kegiatan', [JadwalKegiatanController::class, 'index'])->name('jadwal-kegiatan.index');
+    Route::post('jadwal-kegiatan', [JadwalKegiatanController::class, 'store'])->name('jadwal-kegiatan.store');
+    Route::put('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'update'])->name('jadwal-kegiatan.update');
+    Route::delete('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'destroy'])->name('jadwal-kegiatan.destroy');
     Route::get('klasifikasi', [LetterClassificationController::class, 'index'])->name('klasifikasi.index');
 
     Route::view('laporan', 'modules.placeholder', [

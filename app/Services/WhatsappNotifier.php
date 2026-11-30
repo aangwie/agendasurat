@@ -49,6 +49,31 @@ class WhatsappNotifier
     }
 
     /**
+     * Cek kesehatan gateway (tanpa melempar exception).
+     *
+     * Dipakai notifikasi terjadwal agar kegagalan jaringan tidak menghentikan
+     * proses cron.
+     */
+    public function gatewayHealthy(?int $timeout = null): bool
+    {
+        try {
+            return (bool) ($this->gateway->health($timeout)['ok'] ?? false);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Kirim satu pesan WhatsApp ke nomor tertentu.
+     *
+     * @return array{ok: bool, message: string, message_id: ?string, recipient: string}
+     */
+    public function sendMessage(string $phone, string $message, ?int $timeout = null): array
+    {
+        return $this->gateway->send($phone, $message, $timeout);
+    }
+
+    /**
      * Daftar administrator beserta status penerima notifikasi.
      *
      * @return array{sender_phone: ?string, admins: Collection<int, array{user: User, phone: ?string, is_gateway: bool, can_receive: bool}>}

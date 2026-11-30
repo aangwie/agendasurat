@@ -14,7 +14,7 @@ Aplikasi tata usaha digital untuk mencatat surat masuk, surat keluar, dan agenda
 - Halaman login responsif (split-screen) dengan validasi, toggle kata sandi, dan pembatasan percobaan masuk (rate limit 5x).
 - Dashboard dengan ringkasan surat, grafik volume surat (3 bar), agenda hari ini, tabel surat terbaru, dan distribusi status.
 - Sidebar navigasi responsif (drawer di ponsel, tetap tampil di desktop) yang mendukung **minimize / maximize** dengan tooltip ikon dan status tersimpan di `localStorage`.
-- Menu sidebar: Dashboard, Surat Masuk, Surat Keluar, Surat Tugas, Agenda, Klasifikasi, Laporan, Profil Instansi, Pengguna, dan Pengaturan.
+- Menu sidebar: Dashboard, Surat Masuk, Surat Keluar, Surat Tugas, Agenda, Jadwal Kegiatan, Klasifikasi, Laporan, Profil Instansi, Data Pegawai, Pengguna, dan Pengaturan.
 - **Profil Instansi**: formulir pembaruan data instansi (nama pemerintahan, nama instansi, alamat instansi, alamat website, alamat email) sekaligus upload/ganti logo pemerintah dengan pratinjau langsung.
 - **Klasifikasi Surat**: hierarki kode klasifikasi arsip (4 level) sesuai lampiran Permendagri Nomor 83 Tahun 2022, lengkap dengan datatable (pencarian, slice data **10**/25/50/100 dengan default 10, dan pagination).
 - **Dashboard**: 4 kartu ringkasan (Surat Masuk, Surat Keluar, Surat Tugas, Total Surat) dan grafik 3 bar —
@@ -24,6 +24,8 @@ Aplikasi tata usaha digital untuk mencatat surat masuk, surat keluar, dan agenda
 - **Surat Keluar**: penomoran berjenjang **Tahun → Bulan → Kode → Subkode** (kombinasi unik per tahun) dengan input **Nomor Surat Keluar**, **Perihal**, dan **Tanggal Surat**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon edit & hapus (konfirmasi SweetAlert2) hanya untuk pembuat surat dan administrator.
 - **Agenda**: input **Tanggal, Tempat, Penanggung Jawab, Peserta**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon **edit** & **hapus** (konfirmasi SweetAlert2).
 - **Pengguna (CRUD)**: kelola akun per bidang — nama bidang, kode bidang (format register, mis. `408.37.06`), email, no HP (opsional), password + konfirmasi password; datatable dengan pencarian (termasuk kode bidang), slice data 10/25/50/100, pagination, serta aksi ikon edit & hapus (konfirmasi SweetAlert2). Akun yang sedang dipakai tidak dapat dihapus.
+- **Data Pegawai (admin)**: CRUD pegawai — **Nama Pegawai, NIP, Jabatan, Bidang** (dipilih dari data pengguna, bukan input bebas), dan **Nomor HP**; datatable dengan pencarian (nama, NIP, jabatan, bidang, no HP), slice data 10/25/50/100, dan pagination.
+- **Jadwal Kegiatan**: input **Nama Pegawai (multi select dengan pencarian), Tanggal Kegiatan, Jam, Tempat, dan Acara**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination. Pegawai terpilih otomatis menerima **notifikasi WhatsApp** (lihat bagian *Jadwal Kegiatan & Notifikasi*).
 - **Pengaturan (admin)**: pull dari GitHub (token terenkripsi), tombol `migrate --force` / clear cache / symlink, backup & import database, serta terminal log aktivitas.
 - **Hak akses (admin)**: menu **Profil Instansi**, **Pengguna**, dan **Pengaturan** hanya terlihat dan
   dapat diakses oleh pengguna bertanda **Administrator** (selain itu menu disembunyikan dan URL
@@ -125,6 +127,22 @@ APP_TIMEZONE=Asia/Jakarta
 | `resources/views/pengaturan/index.blade.php` | UI pengaturan + terminal log |
 | `resources/js/pengaturan.js` | Aksi pengaturan, konfirmasi SweetAlert2, terminal |
 | `app/Http/Controllers/AgendaController.php` | CRUD agenda + datatable |
+| `app/Http/Controllers/PegawaiController.php` | CRUD data pegawai (bidang dari akun pengguna) + datatable |
+| `app/Http/Requests/PegawaiRequest.php` | Validasi pegawai (NIP unik, bidang wajib dari users) |
+| `app/Models/Pegawai.php` | Model pegawai + relasi bidang + pencarian |
+| `resources/views/pegawai/` | Halaman data pegawai (index, tabel, form modal, aksi) |
+| `resources/js/pegawai-data.js` | Modal tambah/edit pegawai |
+| `app/Http/Controllers/JadwalKegiatanController.php` | CRUD jadwal kegiatan + rencana notifikasi |
+| `app/Http/Requests/JadwalKegiatanRequest.php` | Validasi jadwal (pegawai_ids wajib, tanggal, jam) |
+| `app/Models/JadwalKegiatan.php` | Model jadwal + relasi pegawai & notifikasi |
+| `app/Models/JadwalNotifikasi.php` | Rencana/riwayat notifikasi (`jadwal_kirim`, `status`) |
+| `app/Services/JadwalNotifier.php` | Aturan notifikasi langsung & pengingat H-1 |
+| `app/Console/Commands/SendJadwalNotifications.php` | Command `jadwal:kirim-notifikasi` (dipanggil cron) |
+| `routes/console.php` | Penjadwalan `schedule:run` setiap menit |
+| `config/jadwal.php` | Jam pengingat, jumlah hari, aktif/nonaktif |
+| `resources/views/jadwal/` | Halaman jadwal kegiatan (index, tabel, form modal, aksi) |
+| `resources/js/jadwal.js` | Modal jadwal + sinkronisasi pegawai terpilih |
+| `resources/js/multiselect.js` | Multi select dengan pencarian (`data-multiselect`) |
 | `app/Http/Requests/AgendaRequest.php` | Validasi agenda (tanggal, tempat, PJ, peserta) |
 | `app/Models/Agenda.php` | Model agenda + pencarian |
 | `resources/views/agenda/` | Halaman agenda (index, tabel, form modal, aksi) |
@@ -382,6 +400,107 @@ pratinjau nomor lengkap secara langsung saat kode depan/tahun/bulan/kode/subkode
 - Datatable: pencarian (nomor surat, kode depan, kode bidang, perihal, bidang, kode,
   pembuat), slice data 10/25/50/100 baris, dan pagination via AJAX. Aksi ikon **edit**
   dan **hapus** (konfirmasi SweetAlert2) hanya tampil untuk pembuat surat dan administrator.
+
+## Data pegawai
+
+Menu **Data Pegawai** (khusus administrator, berada di bawah *Profil Instansi*) mencatat
+pegawai instansi:
+
+| Field | Keterangan |
+| --- | --- |
+| Nama Pegawai | wajib, maks. 150 karakter |
+| NIP | wajib, **hanya angka**, unik |
+| Jabatan | opsional, maks. 150 karakter |
+| Bidang | wajib, **dipilih dari data pengguna** (menu Pengguna), bukan input bebas |
+| Nomor HP | opsional, format Indonesia (`08…`, `628…`, `+628…`) |
+
+Karena bidang diambil dari akun pengguna, label bidang pada tabel mengikuti
+`name`/`alias` akun dan kode bidangnya ditampilkan sebagai chip. Nomor HP dipakai
+sebagai tujuan **notifikasi WhatsApp jadwal kegiatan**.
+
+Datatable mendukung pencarian (nama, NIP, jabatan, bidang, no HP), slice data
+10/25/50/100 baris, dan pagination via AJAX.
+
+## Jadwal Kegiatan & Notifikasi
+
+Menu **Jadwal Kegiatan** (berada di bawah *Agenda*) mencatat kegiatan instansi:
+
+| Field | Keterangan |
+| --- | --- |
+| Nama Pegawai | **multi select dengan pencarian** — satu jadwal dapat berisi banyak pegawai |
+| Tanggal Kegiatan | wajib |
+| Jam | wajib (HH:MM) |
+| Tempat | wajib, maks. 150 karakter |
+| Acara | wajib, maks. 255 karakter |
+
+### Kapan notifikasi WhatsApp dikirim
+
+Aturan pengiriman diatur di `config/jadwal.php` dan diimplementasikan oleh
+`App\Services\JadwalNotifier`:
+
+1. **Notifikasi langsung** — dikirim **saat jadwal disimpan** apabila tanggal
+   kegiatan berada **setelah tanggal input** (hari ini).
+2. **Pengingat H-1** — ditambahkan apabila tanggal kegiatan **lebih dari
+   (hari ini + 1)**. Pengingat dikirim **satu hari sebelum kegiatan** pada pukul
+   **08.00 WIB** (dapat diubah lewat `JADWAL_NOTIFY_HOUR`/`JADWAL_NOTIFY_MINUTE`).
+
+Contoh dengan tanggal input **27 Agustus 2026**:
+
+| Tanggal kegiatan | Notifikasi langsung (27 Agu) | Pengingat H-1 |
+| --- | --- | --- |
+| 28 Agustus 2026 | ✅ dikirim saat submit | ❌ (28 Agu = hari ini + 1) |
+| 31 Agustus 2026 | ✅ dikirim saat submit | ✅ dijadwalkan **30 Agustus 2026 08.00** |
+| 27 Agustus 2026 (hari ini) | ❌ | ❌ |
+
+Setiap rencana notifikasi **disimpan pada tabel `jadwal_notifikasis`** dengan kolom
+`jadwal_kirim` (kapan pesan harus dikirim), `jenis` (`langsung`/`pengingat`),
+`status` (`pending`, `terkirim`, `gagal`, `dilewati`), `terkirim_pada`, dan
+`keterangan` — sehingga jadwal pengiriman dapat dilihat dan diaudit. Kartu
+**Notifikasi Menunggu** pada halaman menampilkan jumlah baris berstatus `pending`.
+
+Pegawai tanpa nomor HP, atau yang nomornya sama dengan nomor WhatsApp gateway,
+otomatis **dilewati** (`dilewati`). Bila gateway sedang tidak dapat dihubungi,
+pengingat dibiarkan `pending` agar dicoba lagi pada cron berikutnya selama
+kegiatan belum dimulai.
+
+### Cron job di hosting
+
+Pengingat dikirim oleh command Artisan `jadwal:kirim-notifikasi`, dijadwalkan
+**setiap menit** pada `routes/console.php`:
+
+```php
+Schedule::command(SendJadwalNotifications::class)
+    ->everyMinute()
+    ->withoutOverlapping();
+```
+
+Tambahkan **satu baris cron** di hosting (cPanel > Cron Jobs):
+
+```
+* * * * * cd /home/USER/agendasurat && /usr/local/bin/php artisan schedule:run >> /dev/null 2>&1
+```
+
+Sesuaikan path aplikasi dan path binary PHP (`which php`). Uji manual:
+
+```bash
+php artisan jadwal:kirim-notifikasi --dry-run   # lihat jumlah yang menunggu
+php artisan jadwal:kirim-notifikasi             # kirim yang sudah jatuh tempo
+php artisan schedule:list                       # pastikan jadwal terdaftar
+```
+
+> Pada hosting tanpa cron, notifikasi **langsung** tetap terkirim saat jadwal
+> disimpan, tetapi **pengingat H-1 tidak akan terkirim** karena bergantung pada
+> `schedule:run`. Alternatifnya panggil URL cron dari layanan cron eksternal
+> yang menjalankan perintah di atas.
+
+Variabel `.env` terkait:
+
+```env
+JADWAL_NOTIFY_ENABLED=true
+JADWAL_NOTIFY_HOUR=8
+JADWAL_NOTIFY_MINUTE=0
+JADWAL_REMINDER_DAYS=1
+```
 
 ## Penanganan 419 Page Expired
 
