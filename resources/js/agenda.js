@@ -119,15 +119,44 @@ export function initAgendas() {
     };
 
     /**
-     * Bangun ulang opsi dropdown tempat sesuai jenis pinjaman.
-     * Opsi yang sudah dipinjam pada tanggal & jam terpilih dinonaktifkan.
+     * Status pemakaian kendaraan saat ini berdasarkan data ketersediaan.
+     *
+     * - locked : kendaraan yang masih berstatus "dipinjam" (tanggal mana pun).
+     * - booked : kendaraan yang sudah dipakai pada tanggal terpilih.
      */
-    const buildTempatOptions = (jenis) => {
+    const vehicleState = () => {
+        const locked = new Set();
+        const booked = new Set();
+
+        bookings.forEach((booking) => {
+            if (booking.status === 'dipinjam') {
+                locked.add(booking.place);
+            }
+
+            if (isBentrok(booking)) {
+                booked.add(booking.place);
+            }
+        });
+
+        return { locked, booked };
+    };
+
+    /**
+     * Bangun ulang opsi dropdown tempat sesuai jenis pinjaman dan status
+     * kendaraan.
+     *
+     * - Status "tersedia": hanya kendaraan yang tersedia yang ditampilkan.
+     * - Status "dipinjam": kendaraan yang sedang dipinjam tetap ditampilkan
+     *   tetapi tidak dapat dipilih.
+     */
+    const buildTempatOptions = (jenis, status = '') => {
         if (!tempatSelect) {
             return;
         }
 
         const options = TEMPAT_OPTIONS[jenis] ?? [];
+        const isKendaraan = jenis === 'kendaraan';
+        const { locked, booked } = vehicleState();
         const current = tempatSelect.value;
 
         tempatSelect.replaceChildren();
@@ -136,25 +165,46 @@ export function initAgendas() {
         placeholder.value = '';
         placeholder.hidden = true;
         placeholder.dataset.placeholder = '1';
-        placeholder.textContent = jenis === 'kendaraan' ? 'Pilih kendaraan' : 'Pilih tempat';
+        placeholder.textContent = isKendaraan ? 'Pilih kendaraan' : 'Pilih tempat';
         tempatSelect.appendChild(placeholder);
 
-        [...options, OPSI_LAINNYA].forEach((label) => {
+        const appendOption = (label) => {
             const option = document.createElement('option');
             option.value = label;
+            option.textContent = label;
+            tempatSelect.appendChild(option);
 
+            return option;
+        };
+
+        options.forEach((label) => {
             const pemakaian = bookings.filter((booking) => booking.place === label);
-            const terpakai = pemakaian.some((booking) => isBentrok(booking));
+            const terkunci = locked.has(label);
+            const terpakai = booked.has(label);
 
-            if (terpakai && label !== OPSI_LAINNYA) {
-                option.disabled = true;
-                option.textContent = `${label} — dipakai ${pemakaian.map(labelPemakaian).join(', ')}`;
-            } else {
-                option.textContent = label;
+            // Saat status "tersedia", sembunyikan kendaraan yang tidak tersedia.
+            if (isKendaraan && status === 'tersedia' && (terkunci || terpakai)) {
+                return;
             }
 
-            tempatSelect.appendChild(option);
+            const option = appendOption(label);
+            const disabled = isKendaraan ? (terkunci || terpakai) : terpakai;
+
+            if (!disabled) {
+                return;
+            }
+
+            option.disabled = true;
+
+            if (isKendaraan && terkunci) {
+                option.textContent = `${label} — sedang dipinjam`;
+            } else {
+                option.textContent = `${label} — dipakai ${pemakaian.map(labelPemakaian).join(', ')}`;
+            }
         });
+
+        // Opsi "Lainnya" selalu tersedia.
+        appendOption(OPSI_LAINNYA);
 
         // Pertahankan pilihan selama opsinya masih tersedia.
         if (current !== '') {
@@ -178,12 +228,21 @@ export function initAgendas() {
         const jenis = fields.jenis_pinjaman?.value ?? '';
         const hasJenis = jenis !== '';
         const hasDropdown = jenis === 'ruangan' || jenis === 'kendaraan';
+        const isKendaraan = jenis === 'kendaraan';
+
+        if (isKendaraan && fields.status && fields.status.value === '') {
+            fields.status.value = 'tersedia';
+        } else if (!isKendaraan && fields.status) {
+            fields.status.value = '';
+        }
+
+        const status = fields.status?.value ?? '';
 
         // Simpan pilihan dropdown sebelum opsinya dibangun ulang.
         const selected = tempatSelect?.value ?? '';
         const previous = (fields.place?.value ?? '').trim();
 
-        buildTempatOptions(jenis);
+        buildTempatOptions(jenis, status);
         tempatSelect?.classList.toggle('hidden', !hasDropdown);
 
         if (tempatLabel) {
@@ -192,21 +251,43 @@ export function initAgendas() {
 
         // Pulihkan pilihan dropdown yang sedang aktif / saat mode edit.
         if (hasDropdown) {
-            if (selected !== '' && (selected === OPSI_LAINNYA || TEMPAT_OPTIONS[jenis]?.includes(selected))) {
-                tempatSelect.value = selected;
-            } else if (previous !== '' && TEMPAT_OPTIONS[jenis]?.includes(previous)) {
-                tempatSelect.value = previous;
-            } else if (previous === OPSI_LAINNYA && selected === '') {
-                // Data tersimpan sebagai opsi "Lainnya" (mis. kendaraan lain).
-                tempatSelect.value = OPSI_LAINNYA;
-            } else if (previous !== '' && selected === '' && keepValue) {
+            const selectable = (value) => value !== ''
+                && Array.from(tempatSelect.options)
+                    .some((option) => option.value === value && !option.disabled);
+
+            // Saat edit, nilai tersimpan lebih diutamakan daripada sisa pilihan
+            // formulir sebelumnya.
+            const preferred = keepValue && previous !== ''
+                ? [previous, selected]
+                : [selected, previous];
+
+            let restored = preferred.some((value) => {
+                if (!selectable(value)) {
+                    return false;
+                }
+
+                tempatSelect.value = value;
+
+                return true;
+            });
+
+            if (!restored
+                && previous !== ''
+                && selected === ''
+                && keepValue
+                && !TEMPAT_OPTIONS[jenis]?.includes(previous)
+                && selectable(OPSI_LAINNYA)) {
                 // Data lama di luar daftar dianggap memilih opsi "Lainnya".
                 tempatSelect.value = OPSI_LAINNYA;
 
                 if (tempatCustom && !tempatCustom.value) {
                     tempatCustom.value = previous;
                 }
-            } else if (selected === '') {
+
+                restored = true;
+            }
+
+            if (!restored) {
                 tempatSelect.value = '';
             }
         }
@@ -235,21 +316,15 @@ export function initAgendas() {
                 tempatHint.textContent = isLainnya
                     ? 'Tulis nama ruangan karena memilih opsi Lainnya.'
                     : 'Pilih salah satu ruangan yang tersedia.';
+            } else if (status === 'dipinjam') {
+                tempatHint.textContent = 'Kendaraan yang sedang dipinjam ditampilkan tetapi tidak dapat dipilih.';
             } else {
-                tempatHint.textContent = 'Pilih kendaraan; isi Keterangan bila memilih Lainnya.';
+                tempatHint.textContent = 'Pilih kendaraan yang tersedia; isi Keterangan bila memilih Lainnya.';
             }
         }
 
-        const isKendaraan = jenis === 'kendaraan';
-
         statusWrap?.classList.toggle('hidden', !isKendaraan);
         fields.status?.toggleAttribute('required', isKendaraan);
-
-        if (isKendaraan && fields.status && fields.status.value === '') {
-            fields.status.value = 'tersedia';
-        } else if (!isKendaraan && fields.status) {
-            fields.status.value = '';
-        }
 
         tujuanWrap?.classList.toggle('hidden', !isKendaraan);
         fields.tujuan?.toggleAttribute('required', isKendaraan);
@@ -469,6 +544,11 @@ export function initAgendas() {
 
         syncTempat();
         refreshAvailability({ immediate: true });
+    });
+
+    // Status kendaraan menentukan kendaraan mana yang ditampilkan.
+    fields.status?.addEventListener('change', () => {
+        syncTempat({ keepValue: true });
     });
 
     // Tanggal menentukan pemakaian tempat pada hari tersebut.
