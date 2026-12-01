@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\AgendaRequest;
 use App\Models\Agenda;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 
 class AgendaController extends Controller
 {
@@ -62,7 +64,7 @@ class AgendaController extends Controller
      */
     public function store(AgendaRequest $request): RedirectResponse
     {
-        $agenda = Agenda::create($request->validated());
+        $agenda = Agenda::create($this->attributes($request->validated()));
 
         return redirect()
             ->route('agenda.index')
@@ -74,11 +76,75 @@ class AgendaController extends Controller
      */
     public function update(AgendaRequest $request, Agenda $agenda): RedirectResponse
     {
-        $agenda->update($request->validated());
+        $agenda->update($this->attributes($request->validated()));
 
         return redirect()
             ->route('agenda.index')
             ->with('status', 'Agenda tanggal '.$agenda->date?->locale('id')->translatedFormat('j F Y').' berhasil diperbarui.');
+    }
+
+    /**
+     * Bersihkan atribut yang tidak relevan dengan jenis pinjaman.
+     *
+     * Tujuan hanya dipakai untuk kendaraan; keterangan hanya dipakai saat
+     * memilih kendaraan "Lainnya". Untuk ruangan "Lainnya", nama tempat diisi
+     * langsung pada kolom `place`.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function attributes(array $data): array
+    {
+        $jenis = $data['jenis_pinjaman'] ?? null;
+        $place = (string) ($data['place'] ?? '');
+
+        if ($jenis !== 'kendaraan') {
+            $data['tujuan'] = null;
+        }
+
+        if ($jenis !== 'kendaraan' || $place !== Agenda::OPSI_LAINNYA) {
+            $data['keterangan'] = null;
+        }
+
+        // Rentang jam hanya untuk peminjaman ruangan.
+        if ($jenis !== 'ruangan') {
+            $data['jam_mulai'] = null;
+            $data['jam_selesai'] = null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Data pemakaian tempat/kendaraan pada tanggal tertentu.
+     *
+     * Dipakai formulir agenda untuk menonaktifkan pilihan yang sudah dipinjam:
+     * - kendaraan: seluruh hari terpakai;
+     * - ruangan: hanya rentang jam yang beririsan.
+     */
+    public function ketersediaan(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'jenis' => ['required', Rule::in(['ruangan', 'kendaraan'])],
+            'kecuali' => ['nullable', 'integer'],
+        ], [], [
+            'tanggal' => 'tanggal',
+            'jenis' => 'jenis pinjaman',
+            'kecuali' => 'agenda',
+        ]);
+
+        $pemakaian = Agenda::pemakaian(
+            (string) $data['tanggal'],
+            (string) $data['jenis'],
+            isset($data['kecuali']) ? (int) $data['kecuali'] : null,
+        );
+
+        return response()->json([
+            'tanggal' => (string) $data['tanggal'],
+            'jenis' => (string) $data['jenis'],
+            'bookings' => $pemakaian->values(),
+        ]);
     }
 
     /**

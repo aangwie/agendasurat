@@ -134,6 +134,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('surat-tugas/{taskLetter}', [TaskLetterController::class, 'destroy'])->name('surat-tugas.destroy');
 
     Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
+    // Ketersediaan tempat/kendaraan untuk formulir (cek bentrok sebelum simpan).
+    Route::get('agenda/ketersediaan', [AgendaController::class, 'ketersediaan'])->name('agenda.ketersediaan');
     Route::post('agenda', [AgendaController::class, 'store'])->name('agenda.store');
     Route::put('agenda/{agenda}', [AgendaController::class, 'update'])->name('agenda.update');
     Route::delete('agenda/{agenda}', [AgendaController::class, 'destroy'])->name('agenda.destroy');

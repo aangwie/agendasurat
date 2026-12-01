@@ -1,6 +1,17 @@
 import { refreshDateDisplays } from './date-display';
 
 /**
+ * Pilihan tempat per jenis pinjaman. Opsi "Lainnya" selalu ditambahkan
+ * terakhir dan memunculkan input bebas (tempat) atau keterangan (kendaraan).
+ */
+const TEMPAT_OPTIONS = {
+    ruangan: ['Ki Hajar Dewantara', 'Dewi Sartika', 'Kartini'],
+    kendaraan: ['Kijang Inova', 'Kijang LGX', 'Kijang Avanza', 'Pickup'],
+};
+
+const OPSI_LAINNYA = 'Lainnya';
+
+/**
  * Modal tambah/edit agenda kegiatan.
  */
 export function initAgendas() {
@@ -26,12 +37,309 @@ export function initAgendas() {
 
     const fields = {
         date: form.querySelector('[name="date"]'),
-        place: form.querySelector('[name="place"]'),
+        jam_mulai: form.querySelector('[data-agenda-jam-mulai]'),
+        jam_selesai: form.querySelector('[data-agenda-jam-selesai]'),
+        place: form.querySelector('[data-agenda-place-value]'),
+        jenis_pinjaman: form.querySelector('[data-agenda-jenis]'),
+        tujuan: form.querySelector('[name="tujuan"]'),
+        keterangan: form.querySelector('[name="keterangan"]'),
         person_in_charge: form.querySelector('[name="person_in_charge"]'),
         participants: form.querySelector('[name="participants"]'),
+        jumlah_peserta: form.querySelector('[name="jumlah_peserta"]'),
     };
 
+    const tempatSelect = form.querySelector('[data-agenda-tempat-select]');
+    const tempatCustom = form.querySelector('[data-agenda-tempat-custom]');
+    const tempatLabel = modal.querySelector('[data-agenda-tempat-label]');
+    const tempatHint = modal.querySelector('[data-agenda-tempat-hint]');
+    const tujuanWrap = modal.querySelector('[data-agenda-tujuan-wrap]');
+    const keteranganWrap = modal.querySelector('[data-agenda-keterangan-wrap]');
+    const jamWrap = modal.querySelector('[data-agenda-jam-wrap]');
+    const bentrokBox = modal.querySelector('[data-agenda-bentrok]');
+    const bentrokText = modal.querySelector('[data-agenda-bentrok-text]');
+
+    // Pemakaian tempat pada tanggal terpilih (dari endpoint ketersediaan).
+    let bookings = [];
+    let currentId = null;
+    let availabilityController = null;
+    let availabilityTimeout = null;
+
     let lastFocused = null;
+
+    /**
+     * Rentang jam yang sedang diisi pengguna.
+     */
+    const jamTerpilih = () => ({
+        mulai: fields.jam_mulai?.value ?? '',
+        selesai: fields.jam_selesai?.value ?? '',
+    });
+
+    /**
+     * Apakah sebuah pemakaian bentrok dengan jam yang sedang diisi?
+     *
+     * - Kendaraan: seluruh hari terpakai.
+     * - Ruangan: hanya bila rentang jam beririsan. Tanpa jam (data lama)
+     *   dianggap memakai seluruh hari.
+     */
+    const isBentrok = (booking) => {
+        const jenis = fields.jenis_pinjaman?.value ?? '';
+
+        if (jenis !== 'ruangan') {
+            return true;
+        }
+
+        const { mulai, selesai } = jamTerpilih();
+
+        if (mulai === '' || selesai === '' || mulai >= selesai) {
+            return true;
+        }
+
+        if (!booking.jam_mulai || !booking.jam_selesai) {
+            return true;
+        }
+
+        return booking.jam_mulai < selesai && booking.jam_selesai > mulai;
+    };
+
+    /**
+     * Label pemakaian, mis. "08:00 – 12:30" atau "sepanjang hari".
+     */
+    const labelPemakaian = (booking) => (
+        booking.jam_mulai && booking.jam_selesai
+            ? `${booking.jam_mulai} – ${booking.jam_selesai}`
+            : 'sepanjang hari'
+    );
+
+    /**
+     * Bangun ulang opsi dropdown tempat sesuai jenis pinjaman.
+     * Opsi yang sudah dipinjam pada tanggal & jam terpilih dinonaktifkan.
+     */
+    const buildTempatOptions = (jenis) => {
+        if (!tempatSelect) {
+            return;
+        }
+
+        const options = TEMPAT_OPTIONS[jenis] ?? [];
+        const current = tempatSelect.value;
+
+        tempatSelect.replaceChildren();
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.hidden = true;
+        placeholder.dataset.placeholder = '1';
+        placeholder.textContent = jenis === 'kendaraan' ? 'Pilih kendaraan' : 'Pilih tempat';
+        tempatSelect.appendChild(placeholder);
+
+        [...options, OPSI_LAINNYA].forEach((label) => {
+            const option = document.createElement('option');
+            option.value = label;
+
+            const pemakaian = bookings.filter((booking) => booking.place === label);
+            const terpakai = pemakaian.some((booking) => isBentrok(booking));
+
+            if (terpakai && label !== OPSI_LAINNYA) {
+                option.disabled = true;
+                option.textContent = `${label} — dipakai ${pemakaian.map(labelPemakaian).join(', ')}`;
+            } else {
+                option.textContent = label;
+            }
+
+            tempatSelect.appendChild(option);
+        });
+
+        // Pertahankan pilihan selama opsinya masih tersedia.
+        if (current !== '') {
+            const match = Array.from(tempatSelect.options)
+                .find((option) => option.value === current && !option.disabled);
+
+            if (match) {
+                tempatSelect.value = current;
+            }
+        }
+    };
+
+    /**
+     * Sinkronkan UI bergantung jenis pinjaman & pilihan tempat.
+     *
+     * - ruangan   : dropdown ruangan; "Lainnya" -> input nama tempat bebas.
+     * - kendaraan : dropdown kendaraan + tujuan; "Lainnya" -> input keterangan.
+     * - lainnya   : input tempat bebas (tanpa dropdown/keterangan).
+     */
+    const syncTempat = ({ keepValue = false } = {}) => {
+        const jenis = fields.jenis_pinjaman?.value ?? '';
+        const hasJenis = jenis !== '';
+        const hasDropdown = jenis === 'ruangan' || jenis === 'kendaraan';
+
+        // Simpan pilihan dropdown sebelum opsinya dibangun ulang.
+        const selected = tempatSelect?.value ?? '';
+        const previous = (fields.place?.value ?? '').trim();
+
+        buildTempatOptions(jenis);
+        tempatSelect?.classList.toggle('hidden', !hasDropdown);
+
+        if (tempatLabel) {
+            tempatLabel.textContent = jenis === 'kendaraan' ? 'Kendaraan' : 'Tempat';
+        }
+
+        // Pulihkan pilihan dropdown yang sedang aktif / saat mode edit.
+        if (hasDropdown) {
+            if (selected !== '' && (selected === OPSI_LAINNYA || TEMPAT_OPTIONS[jenis]?.includes(selected))) {
+                tempatSelect.value = selected;
+            } else if (previous !== '' && TEMPAT_OPTIONS[jenis]?.includes(previous)) {
+                tempatSelect.value = previous;
+            } else if (previous === OPSI_LAINNYA && selected === '') {
+                // Data tersimpan sebagai opsi "Lainnya" (mis. kendaraan lain).
+                tempatSelect.value = OPSI_LAINNYA;
+            } else if (previous !== '' && selected === '' && keepValue) {
+                // Data lama di luar daftar dianggap memilih opsi "Lainnya".
+                tempatSelect.value = OPSI_LAINNYA;
+
+                if (tempatCustom && !tempatCustom.value) {
+                    tempatCustom.value = previous;
+                }
+            } else if (selected === '') {
+                tempatSelect.value = '';
+            }
+        }
+
+        const isLainnya = hasDropdown && tempatSelect?.value === OPSI_LAINNYA;
+
+        // Input bebas hanya untuk jenis "Lainnya" dan ruangan "Lainnya".
+        // Kendaraan "Lainnya" memakai kolom Keterangan, bukan input tempat.
+        const showCustom = jenis === 'lainnya' || (jenis === 'ruangan' && isLainnya);
+
+        tempatCustom?.classList.toggle('hidden', !showCustom);
+        tempatCustom?.toggleAttribute('required', showCustom);
+
+        if (fields.place) {
+            fields.place.value = showCustom
+                ? (tempatCustom?.value ?? '')
+                : (tempatSelect?.value ?? '');
+        }
+
+        if (tempatHint) {
+            if (!hasJenis) {
+                tempatHint.textContent = 'Pilih jenis pinjaman terlebih dahulu.';
+            } else if (jenis === 'lainnya') {
+                tempatHint.textContent = 'Tulis nama tempat kegiatan.';
+            } else if (jenis === 'ruangan') {
+                tempatHint.textContent = isLainnya
+                    ? 'Tulis nama ruangan karena memilih opsi Lainnya.'
+                    : 'Pilih salah satu ruangan yang tersedia.';
+            } else {
+                tempatHint.textContent = 'Pilih kendaraan; isi Keterangan bila memilih Lainnya.';
+            }
+        }
+
+        tujuanWrap?.classList.toggle('hidden', jenis !== 'kendaraan');
+        fields.tujuan?.toggleAttribute('required', jenis === 'kendaraan');
+
+        keteranganWrap?.classList.toggle('hidden', !(jenis === 'kendaraan' && isLainnya));
+        fields.keterangan?.toggleAttribute('required', jenis === 'kendaraan' && isLainnya);
+
+        // Rentang jam hanya untuk peminjaman ruangan.
+        const isRuangan = jenis === 'ruangan';
+        jamWrap?.classList.toggle('hidden', !isRuangan);
+        fields.jam_mulai?.toggleAttribute('required', isRuangan);
+        fields.jam_selesai?.toggleAttribute('required', isRuangan);
+
+        if (!isRuangan) {
+            if (fields.jam_mulai) {
+                fields.jam_mulai.value = '';
+            }
+
+            if (fields.jam_selesai) {
+                fields.jam_selesai.value = '';
+            }
+        }
+
+        updateBentrokWarning();
+    };
+
+    /**
+     * Tampilkan peringatan bila tempat yang dipilih sudah dipakai.
+     */
+    const updateBentrokWarning = () => {
+        if (!bentrokBox) {
+            return;
+        }
+
+        const jenis = fields.jenis_pinjaman?.value ?? '';
+        const tempat = (fields.place?.value ?? '').trim();
+        const pemakaian = bookings.filter((booking) => booking.place === tempat);
+        const bentrok = pemakaian.some((booking) => isBentrok(booking));
+
+        bentrokBox.classList.toggle('hidden', !bentrok);
+        bentrokBox.classList.toggle('flex', bentrok);
+
+        if (bentrok && bentrokText) {
+            bentrokText.textContent = jenis === 'kendaraan'
+                ? `Kendaraan "${tempat}" sudah dipinjam pada tanggal ini (${pemakaian.map(labelPemakaian).join(', ')}). Pilih kendaraan lain atau tanggal lain.`
+                : `Ruangan "${tempat}" sudah dipakai pada rentang jam tersebut (${pemakaian.map(labelPemakaian).join(', ')}). Pilih jam atau ruangan lain.`;
+        }
+    };
+
+    /**
+     * Ambil daftar pemakaian tempat/kendaraan pada tanggal & jenis terpilih.
+     *
+     * Dipakai untuk menonaktifkan pilihan yang sudah dipinjam sehingga
+     * pengguna tidak dapat memilih tempat yang sama (kendaraan: sepanjang
+     * hari; ruangan: hanya bila jamnya beririsan).
+     */
+    const refreshAvailability = ({ immediate = false } = {}) => {
+        const url = form.dataset.ketersediaanUrl;
+        const tanggal = fields.date?.value ?? '';
+        const jenis = fields.jenis_pinjaman?.value ?? '';
+
+        window.clearTimeout(availabilityTimeout);
+
+        const run = async () => {
+            if (!url || tanggal === '' || !['ruangan', 'kendaraan'].includes(jenis)) {
+                bookings = [];
+                syncTempat({ keepValue: true });
+
+                return;
+            }
+
+            availabilityController?.abort();
+            availabilityController = new AbortController();
+
+            const params = new URLSearchParams({ tanggal, jenis });
+
+            if (currentId !== null) {
+                params.set('kecuali', String(currentId));
+            }
+
+            try {
+                const response = await fetch(`${url}?${params.toString()}`, {
+                    headers: { Accept: 'application/json' },
+                    signal: availabilityController.signal,
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+
+                const data = await response.json();
+                bookings = Array.isArray(data.bookings) ? data.bookings : [];
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    bookings = [];
+                }
+            }
+
+            syncTempat({ keepValue: true });
+        };
+
+        if (immediate) {
+            run();
+
+            return;
+        }
+
+        availabilityTimeout = window.setTimeout(run, 250);
+    };
 
     const setMode = (mode) => {
         const isEdit = mode === 'edit';
@@ -78,11 +386,22 @@ export function initAgendas() {
     const openCreate = ({ reset = true } = {}) => {
         setMode('create');
         form.setAttribute('action', storeAction);
+        currentId = null;
 
         if (reset) {
             form.reset();
+
+            if (tempatCustom) {
+                tempatCustom.value = '';
+            }
+
+            if (fields.place) {
+                fields.place.value = '';
+            }
         }
 
+        syncTempat({ keepValue: !reset });
+        refreshAvailability({ immediate: true });
         refreshDateDisplays();
         open();
     };
@@ -90,6 +409,7 @@ export function initAgendas() {
     const openEdit = (payload, { fill = true } = {}) => {
         setMode('edit');
         form.setAttribute('action', updateTemplate.replace('__ID__', String(payload?.id ?? '')));
+        currentId = payload?.id != null ? Number(payload.id) : null;
 
         if (fill && payload) {
             Object.entries(fields).forEach(([key, field]) => {
@@ -97,11 +417,68 @@ export function initAgendas() {
                     field.value = payload[key] ?? '';
                 }
             });
+
+            if (tempatCustom) {
+                // Opsi "Lainnya" pada kendaraan memakai kolom Keterangan,
+                // jadi input tempat bebas tidak boleh berisi teks "Lainnya".
+                tempatCustom.value = payload?.place === OPSI_LAINNYA ? '' : (payload?.place ?? '');
+            }
         }
 
+        syncTempat({ keepValue: fill && Boolean(payload) });
+        refreshAvailability({ immediate: true });
         refreshDateDisplays();
         open();
     };
+
+    fields.jenis_pinjaman?.addEventListener('change', () => {
+        if (tempatSelect) {
+            tempatSelect.value = '';
+        }
+
+        if (tempatCustom) {
+            tempatCustom.value = '';
+        }
+
+        if (fields.place) {
+            fields.place.value = '';
+        }
+
+        syncTempat();
+        refreshAvailability({ immediate: true });
+    });
+
+    // Tanggal menentukan pemakaian tempat pada hari tersebut.
+    fields.date?.addEventListener('change', () => refreshAvailability({ immediate: true }));
+
+    // Jam ruangan menentukan apakah sebuah ruangan masih tersedia.
+    [fields.jam_mulai, fields.jam_selesai].forEach((input) => {
+        input?.addEventListener('change', () => refreshAvailability({ immediate: true }));
+        input?.addEventListener('input', () => refreshAvailability());
+    });
+
+    tempatSelect?.addEventListener('change', () => {
+        if (tempatSelect.value === OPSI_LAINNYA && tempatCustom) {
+            tempatCustom.value = '';
+        }
+
+        syncTempat();
+    });
+
+    tempatCustom?.addEventListener('input', () => {
+        if (fields.place) {
+            fields.place.value = tempatCustom.value;
+        }
+    });
+
+    form.addEventListener('submit', () => {
+        // Pastikan nilai final selalu terkirim sebelum formulir diproses.
+        if (fields.place) {
+            fields.place.value = tempatCustom && !tempatCustom.classList.contains('hidden')
+                ? tempatCustom.value
+                : (tempatSelect?.value ?? '');
+        }
+    });
 
     root.addEventListener('click', (event) => {
         const createButton = event.target.closest('[data-agenda-open="create"]');

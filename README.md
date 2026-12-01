@@ -22,7 +22,12 @@ Aplikasi tata usaha digital untuk mencatat surat masuk, surat keluar, dan agenda
   Nilai Surat Masuk memakai data nyata; Surat Keluar & Surat Tugas masih 0 sampai modulnya tersedia.
 - **Surat Masuk**: input tanggal surat, nomor surat, asal surat, perihal, sifat surat (checkbox Segera/Penting, Terbuka, Rahasia), tanggal diterima, dan nomor agenda (digit angka dengan saran otomatis nomor terbesar + 1); datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon **cetak**, **edit**, dan **hapus** (konfirmasi memakai SweetAlert2).
 - **Surat Keluar**: penomoran berjenjang **Tahun → Bulan → Kode → Subkode** (kombinasi unik per tahun) dengan input **Nomor Surat Keluar**, **Perihal**, dan **Tanggal Surat**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon edit & hapus (konfirmasi SweetAlert2) hanya untuk pembuat surat dan administrator.
-- **Agenda**: input **Tanggal, Tempat, Penanggung Jawab, Peserta**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon **edit** & **hapus** (konfirmasi SweetAlert2).
+- **Agenda**: input **Tanggal, Jenis Pinjaman, Tempat, Jam Mulai/Selesai (ruangan), Penanggung Jawab, Kegiatan, dan Jumlah Peserta**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon **edit** & **hapus** (konfirmasi SweetAlert2). Tempat menyesuaikan **Jenis Pinjaman**:
+  - **Ruangan** → dropdown **Ki Hajar Dewantara / Dewi Sartika / Kartini / Lainnya** (pilih *Lainnya* untuk menulis nama ruangan sendiri) + **Jam Mulai & Jam Selesai**;
+  - **Kendaraan** → dropdown **Kijang Inova / Kijang LGX / Kijang Avanza / Pickup / Lainnya** + input **Tujuan** (wajib); pilih *Lainnya* untuk mengisi **Keterangan**;
+  - **Lainnya** → input tempat bebas.
+
+  **Tidak bisa dobel**: kendaraan hanya sekali per tanggal; ruangan boleh dipinjam lagi pada tanggal yang sama setelah jam selesai (mis. dipakai 08.00–12.30, peminjaman 12.50–15.00 diizinkan), tetapi ditolak bila jamnya beririsan.
 - **Pengguna (CRUD)**: kelola akun per bidang — nama bidang, kode bidang (format register, mis. `408.37.06`), email, no HP (opsional), password + konfirmasi password; datatable dengan pencarian (termasuk kode bidang), slice data 10/25/50/100, pagination, serta aksi ikon edit & hapus (konfirmasi SweetAlert2). Akun yang sedang dipakai tidak dapat dihapus.
 - **Data Pegawai (admin)**: CRUD pegawai — **Nama Pegawai, NIP, Jabatan, Bidang** (dipilih dari data pengguna, bukan input bebas), dan **Nomor HP**; datatable dengan pencarian (nama, NIP, jabatan, bidang, no HP), slice data 10/25/50/100, dan pagination.
 - **Jadwal Kegiatan**: input **Nama Pegawai (multi select dengan pencarian), Tanggal Kegiatan, Jam, Tempat, dan Acara**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination. Pegawai terpilih otomatis menerima **notifikasi WhatsApp** (lihat bagian *Jadwal Kegiatan & Notifikasi*).
@@ -501,6 +506,63 @@ JADWAL_NOTIFY_HOUR=8
 JADWAL_NOTIFY_MINUTE=0
 JADWAL_REMINDER_DAYS=1
 ```
+
+## Agenda
+
+Halaman **Agenda** (`/agenda`) mencatat kegiatan beserta pinjaman ruangan/kendaraan.
+
+Kolom formulir **Tambah Agenda**:
+
+| Field | Keterangan |
+| --- | --- |
+| Tanggal | wajib |
+| Penanggung jawab | wajib, maks. 150 karakter |
+| **Jenis Pinjaman** | wajib — `Ruangan`, `Kendaraan`, atau `Lainnya` |
+| Tempat / Kendaraan | menyesuaikan jenis pinjaman (lihat tabel di bawah) |
+| **Jam Mulai & Jam Selesai** | wajib untuk **Ruangan**; menentukan ketersediaan ruangan |
+| Tujuan | hanya muncul untuk **Kendaraan**, wajib diisi |
+| Keterangan | hanya muncul untuk **Kendaraan** dengan opsi **Lainnya**, wajib diisi |
+| Kegiatan | wajib, maks. 255 karakter (sebelumnya berlabel *Peserta*) |
+| Jumlah Peserta | opsional, angka 0–100.000 |
+
+### Aturan pemakaian (tidak bisa dobel)
+
+| Jenis | Aturan |
+| --- | --- |
+| **Kendaraan** | Satu kendaraan **hanya boleh dipakai sekali per tanggal**. Jika sudah dijadwalkan pada tanggal tersebut, kendaraan tidak bisa dipilih lagi (opsi dinonaktifkan) dan server menolak penyimpanan. |
+| **Ruangan** | Ruangan boleh dipinjam lebih dari sekali pada tanggal yang sama **selama jamnya tidak beririsan**. Contoh: ruangan dipakai **08.00–12.30**, peminjaman berikutnya **12.50–15.00** pada tanggal yang sama **diizinkan**. Jika rentangnya beririsan (mis. 12.00–14.00), permintaan ditolak. |
+
+Penerapan aturan:
+
+- **Formulir** memuat daftar pemakaian lewat endpoint `GET /agenda/ketersediaan?tanggal=…&jenis=…`
+  (menyertakan `kecuali=<id>` saat mengedit agar agenda sendiri tidak dianggap bentrok).
+  Opsi yang sudah dipakai otomatis **dinonaktifkan** dengan label
+  `Nama — dipakai 08:00 – 12:30`, dan peringatan tampil bila pilihan menjadi bentrok
+  setelah jam diubah.
+- **Server** memvalidasi ulang memakai `Agenda::bentrok()` di `AgendaRequest::withValidator()`,
+  sehingga tetap aman walaupun JavaScript dinonaktifkan.
+- Data lama yang belum memiliki jam ruangan dianggap memakai ruangan **sepanjang hari**.
+
+Perilaku kolom tempat berdasarkan **Jenis Pinjaman**:
+
+| Jenis Pinjaman | Kolom Tempat | Opsi "Lainnya" |
+| --- | --- | --- |
+| **Ruangan** | dropdown: *Ki Hajar Dewantara*, *Dewi Sartika*, *Kartini*, *Lainnya* | muncul input untuk menulis nama ruangan |
+| **Kendaraan** | dropdown: *Kijang Inova*, *Kijang LGX*, *Kijang Avanza*, *Pickup*, *Lainnya* | muncul input **Keterangan** (nama kendaraan di luar daftar) |
+| **Lainnya** | input teks bebas | — |
+
+Nilai final tempat disimpan pada kolom `place`; `jenis_pinjaman`, `tujuan`,
+`keterangan`, dan `jumlah_peserta` disimpan pada kolom tersendiri. Tabel agenda
+menampilkan **Tempat / Kendaraan** (beserta tujuan), badge **Jenis**, **Kegiatan**,
+dan **Jumlah Peserta**.
+
+Validasi server:
+
+- `jenis_pinjaman` wajib dan harus salah satu dari ketiga opsi;
+- `tujuan` wajib bila jenis pinjaman **kendaraan**;
+- `keterangan` wajib bila **kendaraan** dan tempat memilih **Lainnya**;
+- untuk **ruangan**, nilai mentah `Lainnya` ditolak agar nama ruangan benar-benar diisi;
+- `tujuan`/`keterangan` otomatis dikosongkan bila tidak relevan dengan jenisnya.
 
 ## Penanganan 419 Page Expired
 

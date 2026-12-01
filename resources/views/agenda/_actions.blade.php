@@ -2,9 +2,15 @@
     data-agenda-payload="{{ json_encode([
         'id' => $agenda->id,
         'date' => $agenda->date?->format('Y-m-d'),
+        'jam_mulai' => filled($agenda->jam_mulai) ? substr((string) $agenda->jam_mulai, 0, 5) : null,
+        'jam_selesai' => filled($agenda->jam_selesai) ? substr((string) $agenda->jam_selesai, 0, 5) : null,
         'place' => $agenda->place,
+        'jenis_pinjaman' => $agenda->jenis_pinjaman,
+        'tujuan' => $agenda->tujuan,
+        'keterangan' => $agenda->keterangan,
         'person_in_charge' => $agenda->person_in_charge,
         'participants' => $agenda->participants,
+        'jumlah_peserta' => $agenda->jumlah_peserta,
         'update_url' => route('agenda.update', $agenda),
     ]) }}"
     title="Edit agenda" aria-label="Edit agenda {{ $agenda->date?->format('d/m/Y') }}"

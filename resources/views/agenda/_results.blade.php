@@ -32,16 +32,18 @@
 </div>
 
 <div class="overflow-x-auto">
-    <table class="w-full min-w-[52rem] text-left text-sm">
+    <table class="w-full min-w-[66rem] text-left text-sm">
         <caption class="sr-only">Daftar agenda kegiatan</caption>
 
         <thead class="border-b border-zinc-100 bg-white text-[10px] tracking-wider text-zinc-500 uppercase">
             <tr>
                 <th scope="col" class="w-14 px-4 py-3 font-semibold">No.</th>
                 <th scope="col" class="w-40 px-4 py-3 font-semibold">Tanggal</th>
-                <th scope="col" class="px-4 py-3 font-semibold">Tempat</th>
+                <th scope="col" class="px-4 py-3 font-semibold">Tempat / Kendaraan</th>
+                <th scope="col" class="w-28 px-4 py-3 font-semibold">Jenis</th>
                 <th scope="col" class="px-4 py-3 font-semibold">Penanggung Jawab</th>
-                <th scope="col" class="px-4 py-3 font-semibold">Peserta</th>
+                <th scope="col" class="px-4 py-3 font-semibold">Kegiatan</th>
+                <th scope="col" class="w-24 px-4 py-3 font-semibold">Peserta</th>
                 <th scope="col" class="w-28 px-4 py-3 text-center font-semibold">Aksi</th>
             </tr>
         </thead>
@@ -63,7 +65,28 @@
                     </td>
 
                     <td class="px-4 py-3 align-top text-zinc-700">
-                        <p class="line-clamp-2 max-w-[16rem]">{{ $agenda->place }}</p>
+                        <p class="line-clamp-2 max-w-[16rem]">{{ $agenda->tempatLabel() }}</p>
+
+                        @if ($agenda->jenis_pinjaman === 'ruangan' && filled($agenda->jam_mulai))
+                            <p class="mt-1 inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-700 ring-1 ring-zinc-200">
+                                <x-icon name="clock" class="size-3 shrink-0" />
+                                {{ $agenda->jamRangeLabel() }}
+                            </p>
+                        @endif
+
+                        @if (filled($agenda->tujuan))
+                            <p class="mt-1 flex items-start gap-1 text-[11px] text-zinc-400">
+                                <x-icon name="arrow-right" class="mt-px size-3 shrink-0" />
+                                <span class="line-clamp-2">Tujuan: {{ $agenda->tujuan }}</span>
+                            </p>
+                        @endif
+                    </td>
+
+                    <td class="px-4 py-3 align-top">
+                        <span
+                            class="inline-flex rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-700 ring-1 ring-zinc-200">
+                            {{ $agenda->jenisPinjamanLabel() }}
+                        </span>
                     </td>
 
                     <td class="px-4 py-3 align-top">
@@ -74,6 +97,13 @@
                         <p class="line-clamp-2 max-w-[18rem]">{{ $agenda->participants }}</p>
                     </td>
 
+                    <td class="px-4 py-3 align-top whitespace-nowrap">
+                        <span class="font-mono text-[12px] text-zinc-600">{{ $agenda->jumlahPesertaLabel() }}</span>
+                        @if ($agenda->jumlah_peserta !== null)
+                            <span class="block text-[10px] text-zinc-400">orang</span>
+                        @endif
+                    </td>
+
                     <td class="px-4 py-3 align-top">
                         <div class="flex items-center justify-center gap-1">
                             @include('agenda._actions', ['agenda' => $agenda])
@@ -82,7 +112,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" class="px-6 py-14 text-center">
+                    <td colspan="8" class="px-6 py-14 text-center">
                         <span class="mx-auto grid size-12 place-items-center rounded-full bg-zinc-100 text-zinc-400">
                             <x-icon name="calendar" class="size-6" />
                         </span>

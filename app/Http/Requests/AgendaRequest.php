@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Agenda;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class AgendaRequest extends FormRequest
 {
@@ -21,10 +24,31 @@ class AgendaRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $jenis = trim((string) $this->input('jenis_pinjaman'));
+        $jenis = $jenis !== '' ? $jenis : null;
+
+        $place = trim((string) $this->input('place'));
+
+        // Keterangan hanya relevan untuk kendaraan; tujuan hanya untuk kendaraan.
+        $tujuan = trim((string) $this->input('tujuan'));
+        $keterangan = trim((string) $this->input('keterangan'));
+
+        // Rentang jam hanya dipakai untuk peminjaman ruangan.
+        $jamMulai = trim((string) $this->input('jam_mulai'));
+        $jamSelesai = trim((string) $this->input('jam_selesai'));
+
         $this->merge([
-            'place' => trim((string) $this->input('place')),
+            'jenis_pinjaman' => $jenis,
+            'place' => $place,
+            'tujuan' => $tujuan !== '' ? $tujuan : null,
+            'keterangan' => $keterangan !== '' ? $keterangan : null,
+            'jam_mulai' => $jenis === 'ruangan' && $jamMulai !== '' ? $jamMulai : null,
+            'jam_selesai' => $jenis === 'ruangan' && $jamSelesai !== '' ? $jamSelesai : null,
             'person_in_charge' => trim((string) $this->input('person_in_charge')),
             'participants' => trim((string) $this->input('participants')),
+            'jumlah_peserta' => $this->input('jumlah_peserta') === '' || $this->input('jumlah_peserta') === null
+                ? null
+                : $this->input('jumlah_peserta'),
         ]);
     }
 
@@ -35,11 +59,55 @@ class AgendaRequest extends FormRequest
      */
     public function rules(): array
     {
+        $jenis = $this->input('jenis_pinjaman');
+        $place = (string) $this->input('place');
+
+        // Nama tempat/kendaraan "Lainnya" wajib diisi pada kolom keterangan
+        // hanya ketika pengguna memilih opsi "Lainnya".
+        $isLainnya = $place === Agenda::OPSI_LAINNYA;
+
         return [
             'date' => ['required', 'date'],
-            'place' => ['required', 'string', 'max:150'],
+            'jenis_pinjaman' => ['required', Rule::in(array_keys(Agenda::JENIS_PINJAMAN))],
+            'place' => [
+                'required',
+                'string',
+                'max:150',
+                // Untuk ruangan, opsi "Lainnya" harus disertai nama ruangan
+                // (diisi pada input tempat), sehingga nilai mentah "Lainnya"
+                // tidak boleh tersimpan apa adanya.
+                function (string $attribute, mixed $value, Closure $fail) use ($jenis): void {
+                    if ($jenis === 'ruangan' && $value === Agenda::OPSI_LAINNYA) {
+                        $fail('Tulis nama ruangan karena memilih opsi Lainnya.');
+                    }
+                },
+            ],
+            'tujuan' => [
+                Rule::requiredIf($jenis === 'kendaraan'),
+                'nullable',
+                'string',
+                'max:150',
+            ],
+            'keterangan' => [
+                Rule::requiredIf($jenis === 'kendaraan' && $isLainnya),
+                'nullable',
+                'string',
+                'max:255',
+            ],
+            'jam_mulai' => [
+                Rule::requiredIf($jenis === 'ruangan'),
+                'nullable',
+                'date_format:H:i',
+            ],
+            'jam_selesai' => [
+                Rule::requiredIf($jenis === 'ruangan'),
+                'nullable',
+                'date_format:H:i',
+                'after:jam_mulai',
+            ],
             'person_in_charge' => ['required', 'string', 'max:150'],
             'participants' => ['required', 'string', 'max:255'],
+            'jumlah_peserta' => ['nullable', 'integer', 'min:0', 'max:100000'],
         ];
     }
 
@@ -53,12 +121,26 @@ class AgendaRequest extends FormRequest
         return [
             'date.required' => 'Tanggal wajib diisi.',
             'date.date' => 'Tanggal tidak valid.',
+            'jenis_pinjaman.required' => 'Jenis pinjaman wajib dipilih.',
+            'jenis_pinjaman.in' => 'Jenis pinjaman tidak valid.',
             'place.required' => 'Tempat wajib diisi.',
             'place.max' => 'Tempat maksimal 150 karakter.',
+            'tujuan.required' => 'Tujuan wajib diisi bila memilih kendaraan.',
+            'tujuan.max' => 'Tujuan maksimal 150 karakter.',
+            'keterangan.required' => 'Keterangan wajib diisi bila memilih kendaraan "Lainnya".',
+            'keterangan.max' => 'Keterangan maksimal 255 karakter.',
+            'jam_mulai.required' => 'Jam mulai wajib diisi untuk peminjaman ruangan.',
+            'jam_mulai.date_format' => 'Format jam mulai tidak valid. Gunakan HH:MM.',
+            'jam_selesai.required' => 'Jam selesai wajib diisi untuk peminjaman ruangan.',
+            'jam_selesai.date_format' => 'Format jam selesai tidak valid. Gunakan HH:MM.',
+            'jam_selesai.after' => 'Jam selesai harus setelah jam mulai.',
             'person_in_charge.required' => 'Penanggung jawab wajib diisi.',
             'person_in_charge.max' => 'Penanggung jawab maksimal 150 karakter.',
-            'participants.required' => 'Peserta wajib diisi.',
-            'participants.max' => 'Peserta maksimal 255 karakter.',
+            'participants.required' => 'Kegiatan wajib diisi.',
+            'participants.max' => 'Kegiatan maksimal 255 karakter.',
+            'jumlah_peserta.integer' => 'Jumlah peserta harus berupa angka.',
+            'jumlah_peserta.min' => 'Jumlah peserta tidak boleh negatif.',
+            'jumlah_peserta.max' => 'Jumlah peserta terlalu besar.',
         ];
     }
 
@@ -71,10 +153,66 @@ class AgendaRequest extends FormRequest
     {
         return [
             'date' => 'tanggal',
+            'jenis_pinjaman' => 'jenis pinjaman',
             'place' => 'tempat',
+            'tujuan' => 'tujuan',
+            'keterangan' => 'keterangan',
+            'jam_mulai' => 'jam mulai',
+            'jam_selesai' => 'jam selesai',
             'person_in_charge' => 'penanggung jawab',
-            'participants' => 'peserta',
+            'participants' => 'kegiatan',
+            'jumlah_peserta' => 'jumlah peserta',
         ];
+    }
+
+    /**
+     * Cek bentrok pemakaian tempat/kendaraan setelah validasi dasar lolos.
+     *
+     * - Kendaraan: tidak boleh dipakai lagi pada tanggal yang sama.
+     * - Ruangan: tidak boleh beririsan jamnya; boleh dipinjam lagi setelah
+     *   jam selesai pemakaian sebelumnya pada tanggal yang sama.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $agenda = $this->route('agenda');
+
+            $bentrok = Agenda::bentrok(
+                (string) $this->input('date'),
+                $this->input('jenis_pinjaman'),
+                (string) $this->input('place'),
+                $this->input('jam_mulai'),
+                $this->input('jam_selesai'),
+                $agenda?->id,
+            );
+
+            if ($bentrok === null) {
+                return;
+            }
+
+            $jenis = (string) $this->input('jenis_pinjaman');
+
+            if ($jenis === 'kendaraan') {
+                $validator->errors()->add(
+                    'place',
+                    'Kendaraan ini sudah dipinjam pada tanggal tersebut ('.$bentrok->participants.'). '
+                    .'Pilih kendaraan lain atau tanggal lain.',
+                );
+
+                return;
+            }
+
+            $validator->errors()->add(
+                'jam_mulai',
+                'Ruangan ini sudah dipakai pukul '.$bentrok->jamRangeLabel()
+                .' pada tanggal tersebut ('.$bentrok->participants.'). '
+                .'Pilih jam atau ruangan lain.',
+            );
+        });
     }
 
     /**
