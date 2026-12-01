@@ -24,7 +24,7 @@ Aplikasi tata usaha digital untuk mencatat surat masuk, surat keluar, dan agenda
 - **Surat Keluar**: penomoran berjenjang **Tahun → Bulan → Kode → Subkode** (kombinasi unik per tahun) dengan input **Nomor Surat Keluar**, **Perihal**, dan **Tanggal Surat**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon edit & hapus (konfirmasi SweetAlert2) hanya untuk pembuat surat dan administrator.
 - **Agenda**: input **Tanggal, Jenis Pinjaman, Tempat, Jam Mulai/Selesai (ruangan), Penanggung Jawab, Kegiatan, dan Jumlah Peserta**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon **edit** & **hapus** (konfirmasi SweetAlert2). Tempat menyesuaikan **Jenis Pinjaman**:
   - **Ruangan** → dropdown **Ki Hajar Dewantara / Dewi Sartika / Kartini / Lainnya** (pilih *Lainnya* untuk menulis nama ruangan sendiri) + **Jam Mulai & Jam Selesai**;
-  - **Kendaraan** → dropdown **Kijang Inova / Kijang LGX / Kijang Avanza / Pickup / Lainnya** + input **Tujuan** (wajib); pilih *Lainnya* untuk mengisi **Keterangan**;
+  - **Kendaraan** → dropdown **Kijang Inova / Kijang LGX / Toyota Avanza / Pickup / Lainnya** + input **Tujuan** (wajib); pilih *Lainnya* untuk mengisi **Keterangan**;
   - **Lainnya** → input tempat bebas.
 
   **Tidak bisa dobel**: kendaraan hanya sekali per tanggal; ruangan boleh dipinjam lagi pada tanggal yang sama setelah jam selesai (mis. dipakai 08.00–12.30, peminjaman 12.50–15.00 diizinkan), tetapi ditolak bila jamnya beririsan.
@@ -548,7 +548,7 @@ Perilaku kolom tempat berdasarkan **Jenis Pinjaman**:
 | Jenis Pinjaman | Kolom Tempat | Opsi "Lainnya" |
 | --- | --- | --- |
 | **Ruangan** | dropdown: *Ki Hajar Dewantara*, *Dewi Sartika*, *Kartini*, *Lainnya* | muncul input untuk menulis nama ruangan |
-| **Kendaraan** | dropdown: *Kijang Inova*, *Kijang LGX*, *Kijang Avanza*, *Pickup*, *Lainnya* | muncul input **Keterangan** (nama kendaraan di luar daftar) |
+| **Kendaraan** | dropdown: *Kijang Inova*, *Kijang LGX*, *Toyota Avanza*, *Pickup*, *Lainnya* | muncul input **Keterangan** (nama kendaraan di luar daftar) |
 | **Lainnya** | input teks bebas | — |
 
 Nilai final tempat disimpan pada kolom `place`; `jenis_pinjaman`, `tujuan`,

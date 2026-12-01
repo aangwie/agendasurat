@@ -6,7 +6,7 @@ import { refreshDateDisplays } from './date-display';
  */
 const TEMPAT_OPTIONS = {
     ruangan: ['Ki Hajar Dewantara', 'Dewi Sartika', 'Kartini'],
-    kendaraan: ['Kijang Inova', 'Kijang LGX', 'Kijang Avanza', 'Pickup'],
+    kendaraan: ['Kijang Inova', 'Kijang LGX', 'Toyota Avanza', 'Pickup'],
 };
 
 const OPSI_LAINNYA = 'Lainnya';
@@ -149,7 +149,7 @@ export function initAgendas() {
      * - Status "dipinjam": kendaraan yang sedang dipinjam tetap ditampilkan
      *   tetapi tidak dapat dipilih.
      */
-    const buildTempatOptions = (jenis, status = '') => {
+    const buildTempatOptions = (jenis, status = '', preserve = '') => {
         if (!tempatSelect) {
             return;
         }
@@ -158,6 +158,16 @@ export function initAgendas() {
         const isKendaraan = jenis === 'kendaraan';
         const { locked, booked } = vehicleState();
         const current = tempatSelect.value;
+
+        // Status "dipinjam" hanya menampilkan kendaraan yang sedang dipinjam.
+        const showOnlyBorrowed = isKendaraan && status === 'dipinjam';
+        const allowed = showOnlyBorrowed
+            ? new Set(options.filter((label) => locked.has(label)))
+            : null;
+
+        if (showOnlyBorrowed && preserve !== '') {
+            allowed.add(preserve);
+        }
 
         tempatSelect.replaceChildren();
 
@@ -178,6 +188,10 @@ export function initAgendas() {
         };
 
         options.forEach((label) => {
+            if (showOnlyBorrowed && !allowed.has(label)) {
+                return;
+            }
+
             const pemakaian = bookings.filter((booking) => booking.place === label);
             const terkunci = locked.has(label);
             const terpakai = booked.has(label);
@@ -203,8 +217,11 @@ export function initAgendas() {
             }
         });
 
-        // Opsi "Lainnya" selalu tersedia.
-        appendOption(OPSI_LAINNYA);
+        // Opsi "Lainnya": selalu ada, kecuali saat hanya menampilkan
+        // kendaraan yang sedang dipinjam.
+        if (!showOnlyBorrowed || allowed.has(OPSI_LAINNYA) || locked.has(OPSI_LAINNYA)) {
+            appendOption(OPSI_LAINNYA);
+        }
 
         // Pertahankan pilihan selama opsinya masih tersedia.
         if (current !== '') {
@@ -241,8 +258,9 @@ export function initAgendas() {
         // Simpan pilihan dropdown sebelum opsinya dibangun ulang.
         const selected = tempatSelect?.value ?? '';
         const previous = (fields.place?.value ?? '').trim();
+        const preserve = keepValue && previous !== '' ? previous : selected;
 
-        buildTempatOptions(jenis, status);
+        buildTempatOptions(jenis, status, preserve);
         tempatSelect?.classList.toggle('hidden', !hasDropdown);
 
         if (tempatLabel) {

@@ -42,7 +42,7 @@ class Agenda extends Model
     public const KENDARAAN_OPTIONS = [
         'Kijang Inova',
         'Kijang LGX',
-        'Kijang Avanza',
+        'Toyota Avanza',
         'Pickup',
     ];
 
