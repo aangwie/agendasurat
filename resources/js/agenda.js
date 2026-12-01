@@ -41,6 +41,7 @@ export function initAgendas() {
         jam_selesai: form.querySelector('[data-agenda-jam-selesai]'),
         place: form.querySelector('[data-agenda-place-value]'),
         jenis_pinjaman: form.querySelector('[data-agenda-jenis]'),
+        status: form.querySelector('[data-agenda-status]'),
         tujuan: form.querySelector('[name="tujuan"]'),
         keterangan: form.querySelector('[name="keterangan"]'),
         person_in_charge: form.querySelector('[name="person_in_charge"]'),
@@ -53,6 +54,7 @@ export function initAgendas() {
     const tempatLabel = modal.querySelector('[data-agenda-tempat-label]');
     const tempatHint = modal.querySelector('[data-agenda-tempat-hint]');
     const tujuanWrap = modal.querySelector('[data-agenda-tujuan-wrap]');
+    const statusWrap = modal.querySelector('[data-agenda-status-wrap]');
     const keteranganWrap = modal.querySelector('[data-agenda-keterangan-wrap]');
     const jamWrap = modal.querySelector('[data-agenda-jam-wrap]');
     const bentrokBox = modal.querySelector('[data-agenda-bentrok]');
@@ -104,11 +106,17 @@ export function initAgendas() {
     /**
      * Label pemakaian, mis. "08:00 – 12:30" atau "sepanjang hari".
      */
-    const labelPemakaian = (booking) => (
-        booking.jam_mulai && booking.jam_selesai
+    const labelPemakaian = (booking) => {
+        if (fields.jenis_pinjaman?.value === 'kendaraan') {
+            return booking.status === 'dipinjam'
+                ? `${booking.date ?? 'tanggal lain'} (dipinjam)`
+                : (booking.date ?? 'sepanjang hari');
+        }
+
+        return booking.jam_mulai && booking.jam_selesai
             ? `${booking.jam_mulai} – ${booking.jam_selesai}`
-            : 'sepanjang hari'
-    );
+            : 'sepanjang hari';
+    };
 
     /**
      * Bangun ulang opsi dropdown tempat sesuai jenis pinjaman.
@@ -232,8 +240,19 @@ export function initAgendas() {
             }
         }
 
-        tujuanWrap?.classList.toggle('hidden', jenis !== 'kendaraan');
-        fields.tujuan?.toggleAttribute('required', jenis === 'kendaraan');
+        const isKendaraan = jenis === 'kendaraan';
+
+        statusWrap?.classList.toggle('hidden', !isKendaraan);
+        fields.status?.toggleAttribute('required', isKendaraan);
+
+        if (isKendaraan && fields.status && fields.status.value === '') {
+            fields.status.value = 'tersedia';
+        } else if (!isKendaraan && fields.status) {
+            fields.status.value = '';
+        }
+
+        tujuanWrap?.classList.toggle('hidden', !isKendaraan);
+        fields.tujuan?.toggleAttribute('required', isKendaraan);
 
         keteranganWrap?.classList.toggle('hidden', !(jenis === 'kendaraan' && isLainnya));
         fields.keterangan?.toggleAttribute('required', jenis === 'kendaraan' && isLainnya);
@@ -274,8 +293,12 @@ export function initAgendas() {
         bentrokBox.classList.toggle('flex', bentrok);
 
         if (bentrok && bentrokText) {
+            const masihDipinjam = pemakaian.some((booking) => booking.status === 'dipinjam');
+
             bentrokText.textContent = jenis === 'kendaraan'
-                ? `Kendaraan "${tempat}" sudah dipinjam pada tanggal ini (${pemakaian.map(labelPemakaian).join(', ')}). Pilih kendaraan lain atau tanggal lain.`
+                ? (masihDipinjam
+                    ? `Kendaraan "${tempat}" masih berstatus dipinjam (${pemakaian.map(labelPemakaian).join(', ')}). Ubah status peminjaman sebelumnya menjadi Tersedia terlebih dahulu.`
+                    : `Kendaraan "${tempat}" sudah dipinjam pada tanggal ini (${pemakaian.map(labelPemakaian).join(', ')}). Pilih kendaraan lain atau tanggal lain.`)
                 : `Ruangan "${tempat}" sudah dipakai pada rentang jam tersebut (${pemakaian.map(labelPemakaian).join(', ')}). Pilih jam atau ruangan lain.`;
         }
     };

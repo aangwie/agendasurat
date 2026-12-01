@@ -77,6 +77,33 @@
                         <x-form-error field="jenis_pinjaman" />
                     </div>
 
+                    {{-- Status peminjaman: hanya untuk kendaraan. --}}
+                    <div data-agenda-status-wrap class="hidden">
+                        <label for="status" class="form-label">
+                            <x-icon name="check-circle" class="size-4 text-zinc-400" />
+                            Status Kendaraan
+                            <span class="text-rose-500" aria-hidden="true">*</span>
+                        </label>
+
+                        <select id="status" name="status" data-agenda-status
+                            @error('status') aria-invalid="true" aria-describedby="status-error" @enderror
+                            @class(['form-input', 'form-input-error' => $errors->has('status')])>
+                            <option value="" @selected(blank(old('status'))) hidden>Pilih status</option>
+
+                            @foreach (\App\Models\Agenda::STATUS_PINJAMAN as $value => $label)
+                                <option value="{{ $value }}" @selected(old('status', \App\Models\Agenda::STATUS_TERSEDIA) === $value)>
+                                    {{ $label }}
+                                </option>
+                            @endforeach
+                        </select>
+
+                        <p class="mt-1.5 text-xs text-zinc-400">
+                            Selama berstatus Dipinjam, kendaraan tidak bisa dipinjam pada tanggal mana pun sampai status diubah menjadi Tersedia.
+                        </p>
+
+                        <x-form-error field="status" />
+                    </div>
+
                     {{-- Rentang jam pemakaian: hanya untuk peminjaman ruangan. --}}
                     <div data-agenda-jam-wrap class="hidden">
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">

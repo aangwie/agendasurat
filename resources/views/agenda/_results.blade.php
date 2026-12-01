@@ -87,6 +87,17 @@
                             class="inline-flex rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-semibold text-zinc-700 ring-1 ring-zinc-200">
                             {{ $agenda->jenisPinjamanLabel() }}
                         </span>
+
+                        @if ($agenda->jenis_pinjaman === 'kendaraan' && filled($agenda->status))
+                            <span
+                                @class([
+                                    'mt-1 flex w-fit rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1',
+                                    'bg-amber-50 text-amber-700 ring-amber-200' => $agenda->status === \App\Models\Agenda::STATUS_DIPINJAM,
+                                    'bg-emerald-50 text-emerald-700 ring-emerald-200' => $agenda->status === \App\Models\Agenda::STATUS_TERSEDIA,
+                                ])>
+                                {{ $agenda->statusLabel() }}
+                            </span>
+                        @endif
                     </td>
 
                     <td class="px-4 py-3 align-top">

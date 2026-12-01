@@ -27,6 +27,13 @@ class AgendaRequest extends FormRequest
         $jenis = trim((string) $this->input('jenis_pinjaman'));
         $jenis = $jenis !== '' ? $jenis : null;
 
+        // Status hanya relevan untuk kendaraan. Bila tidak diisi, anggap
+        // kendaraan masih tersedia (kompatibel dengan data lama).
+        $status = trim((string) $this->input('status'));
+        $status = $jenis === 'kendaraan'
+            ? ($status !== '' ? $status : Agenda::STATUS_TERSEDIA)
+            : null;
+
         $place = trim((string) $this->input('place'));
 
         // Keterangan hanya relevan untuk kendaraan; tujuan hanya untuk kendaraan.
@@ -39,6 +46,7 @@ class AgendaRequest extends FormRequest
 
         $this->merge([
             'jenis_pinjaman' => $jenis,
+            'status' => $status,
             'place' => $place,
             'tujuan' => $tujuan !== '' ? $tujuan : null,
             'keterangan' => $keterangan !== '' ? $keterangan : null,
@@ -69,6 +77,7 @@ class AgendaRequest extends FormRequest
         return [
             'date' => ['required', 'date'],
             'jenis_pinjaman' => ['required', Rule::in(array_keys(Agenda::JENIS_PINJAMAN))],
+            'status' => ['nullable', Rule::in(array_keys(Agenda::STATUS_PINJAMAN))],
             'place' => [
                 'required',
                 'string',
@@ -123,6 +132,7 @@ class AgendaRequest extends FormRequest
             'date.date' => 'Tanggal tidak valid.',
             'jenis_pinjaman.required' => 'Jenis pinjaman wajib dipilih.',
             'jenis_pinjaman.in' => 'Jenis pinjaman tidak valid.',
+            'status.in' => 'Status kendaraan tidak valid.',
             'place.required' => 'Tempat wajib diisi.',
             'place.max' => 'Tempat maksimal 150 karakter.',
             'tujuan.required' => 'Tujuan wajib diisi bila memilih kendaraan.',
@@ -154,6 +164,7 @@ class AgendaRequest extends FormRequest
         return [
             'date' => 'tanggal',
             'jenis_pinjaman' => 'jenis pinjaman',
+            'status' => 'status kendaraan',
             'place' => 'tempat',
             'tujuan' => 'tujuan',
             'keterangan' => 'keterangan',
@@ -197,10 +208,15 @@ class AgendaRequest extends FormRequest
             $jenis = (string) $this->input('jenis_pinjaman');
 
             if ($jenis === 'kendaraan') {
+                $masihDipinjam = $bentrok->status === Agenda::STATUS_DIPINJAM;
+
                 $validator->errors()->add(
                     'place',
-                    'Kendaraan ini sudah dipinjam pada tanggal tersebut ('.$bentrok->participants.'). '
-                    .'Pilih kendaraan lain atau tanggal lain.',
+                    $masihDipinjam
+                        ? 'Kendaraan ini masih berstatus dipinjam ('.$bentrok->participants.') sehingga belum bisa dipinjam. '
+                            .'Ubah status peminjaman sebelumnya menjadi Tersedia terlebih dahulu.'
+                        : 'Kendaraan ini sudah dipinjam pada tanggal tersebut ('.$bentrok->participants.'). '
+                            .'Pilih kendaraan lain atau tanggal lain.',
                 );
 
                 return;

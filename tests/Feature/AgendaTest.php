@@ -305,6 +305,7 @@ class AgendaTest extends TestCase
             'place' => 'Kijang Inova',
             'jam_mulai' => null,
             'jam_selesai' => null,
+            'status' => Agenda::STATUS_TERSEDIA,
             'tujuan' => 'Kecamatan Sukamaju',
         ]);
 
@@ -315,12 +316,103 @@ class AgendaTest extends TestCase
                 'place' => 'Kijang Inova',
                 'jam_mulai' => null,
                 'jam_selesai' => null,
+                'status' => Agenda::STATUS_TERSEDIA,
                 'tujuan' => 'Dinas Pendidikan Provinsi',
             ]))
             ->assertRedirect(route('agenda.index'))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(2, Agenda::query()->where('place', 'Kijang Inova')->count());
+    }
+
+    public function test_a_vehicle_status_is_saved(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->post('/agenda', $this->payload([
+                'jenis_pinjaman' => 'kendaraan',
+                'place' => 'Pickup',
+                'status' => Agenda::STATUS_DIPINJAM,
+                'tujuan' => 'Kecamatan Sukamaju',
+            ]))
+            ->assertRedirect(route('agenda.index'));
+
+        $this->assertDatabaseHas('agendas', [
+            'jenis_pinjaman' => 'kendaraan',
+            'place' => 'Pickup',
+            'status' => Agenda::STATUS_DIPINJAM,
+        ]);
+    }
+
+    public function test_a_vehicle_marked_dipinjam_cannot_be_booked_on_another_date(): void
+    {
+        Agenda::factory()->create([
+            'date' => now()->addDay()->format('Y-m-d'),
+            'jenis_pinjaman' => 'kendaraan',
+            'place' => 'Pickup',
+            'jam_mulai' => null,
+            'jam_selesai' => null,
+            'status' => Agenda::STATUS_DIPINJAM,
+            'tujuan' => 'Kecamatan Sukamaju',
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->post('/agenda', $this->payload([
+                'date' => now()->addDays(5)->format('Y-m-d'),
+                'jenis_pinjaman' => 'kendaraan',
+                'place' => 'Pickup',
+                'jam_mulai' => null,
+                'jam_selesai' => null,
+                'status' => Agenda::STATUS_TERSEDIA,
+                'tujuan' => 'Dinas Pendidikan Provinsi',
+            ]))
+            ->assertSessionHasErrors('place');
+
+        $this->assertSame(1, Agenda::query()->where('place', 'Pickup')->count());
+    }
+
+    public function test_a_vehicle_can_be_booked_again_after_its_status_is_changed_to_tersedia(): void
+    {
+        $agenda = Agenda::factory()->create([
+            'date' => now()->addDay()->format('Y-m-d'),
+            'jenis_pinjaman' => 'kendaraan',
+            'place' => 'Pickup',
+            'jam_mulai' => null,
+            'jam_selesai' => null,
+            'status' => Agenda::STATUS_DIPINJAM,
+            'tujuan' => 'Kecamatan Sukamaju',
+        ]);
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->put("/agenda/{$agenda->id}", $this->payload([
+                'date' => now()->addDay()->format('Y-m-d'),
+                'jenis_pinjaman' => 'kendaraan',
+                'place' => 'Pickup',
+                'jam_mulai' => null,
+                'jam_selesai' => null,
+                'status' => Agenda::STATUS_TERSEDIA,
+                'tujuan' => 'Kecamatan Sukamaju',
+            ]))
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(Agenda::STATUS_TERSEDIA, $agenda->fresh()->status);
+
+        $this->actingAs($user)
+            ->post('/agenda', $this->payload([
+                'date' => now()->addDays(5)->format('Y-m-d'),
+                'jenis_pinjaman' => 'kendaraan',
+                'place' => 'Pickup',
+                'jam_mulai' => null,
+                'jam_selesai' => null,
+                'status' => Agenda::STATUS_TERSEDIA,
+                'tujuan' => 'Dinas Pendidikan Provinsi',
+            ]))
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Agenda::query()->where('place', 'Pickup')->count());
     }
 
     public function test_updating_an_agenda_does_not_conflict_with_itself(): void

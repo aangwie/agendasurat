@@ -100,6 +100,7 @@ class AgendaController extends Controller
 
         if ($jenis !== 'kendaraan') {
             $data['tujuan'] = null;
+            $data['status'] = null;
         }
 
         if ($jenis !== 'kendaraan' || $place !== Agenda::OPSI_LAINNYA) {

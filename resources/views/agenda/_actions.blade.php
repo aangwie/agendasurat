@@ -6,6 +6,7 @@
         'jam_selesai' => filled($agenda->jam_selesai) ? substr((string) $agenda->jam_selesai, 0, 5) : null,
         'place' => $agenda->place,
         'jenis_pinjaman' => $agenda->jenis_pinjaman,
+        'status' => $agenda->status,
         'tujuan' => $agenda->tujuan,
         'keterangan' => $agenda->keterangan,
         'person_in_charge' => $agenda->person_in_charge,

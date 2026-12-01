@@ -22,6 +22,7 @@ class AgendaFactory extends Factory
         return [
             'date' => fake()->dateTimeBetween('-1 month', '+1 month')->format('Y-m-d'),
             'jenis_pinjaman' => $jenis,
+            'status' => $jenis === 'kendaraan' ? Agenda::STATUS_TERSEDIA : null,
             'jam_mulai' => $jenis === 'ruangan' ? '08:00' : null,
             'jam_selesai' => $jenis === 'ruangan' ? '12:00' : null,
             'place' => match ($jenis) {

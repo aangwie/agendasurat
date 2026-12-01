@@ -52,6 +52,26 @@ class Agenda extends Model
     public const OPSI_LAINNYA = 'Lainnya';
 
     /**
+     * Status peminjaman kendaraan.
+     *
+     * @var array<string, string>
+     */
+    public const STATUS_PINJAMAN = [
+        'dipinjam' => 'Dipinjam',
+        'tersedia' => 'Tersedia',
+    ];
+
+    /**
+     * Status kendaraan yang menandakan masih dipinjam (belum selesai).
+     */
+    public const STATUS_DIPINJAM = 'dipinjam';
+
+    /**
+     * Status kendaraan yang menandakan sudah selesai / bisa dipinjam lagi.
+     */
+    public const STATUS_TERSEDIA = 'tersedia';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -62,6 +82,7 @@ class Agenda extends Model
         'jam_selesai',
         'place',
         'jenis_pinjaman',
+        'status',
         'tujuan',
         'keterangan',
         'person_in_charge',
@@ -88,6 +109,14 @@ class Agenda extends Model
     public function jenisPinjamanLabel(): string
     {
         return self::JENIS_PINJAMAN[(string) $this->jenis_pinjaman] ?? '—';
+    }
+
+    /**
+     * Label status peminjaman kendaraan, mis. "Dipinjam".
+     */
+    public function statusLabel(): string
+    {
+        return self::STATUS_PINJAMAN[(string) $this->status] ?? '—';
     }
 
     /**
@@ -147,8 +176,9 @@ class Agenda extends Model
     /**
      * Cek bentrok pemakaian tempat/kendaraan.
      *
-     * - Kendaraan (dan jenis lain): satu tempat hanya boleh dipakai sekali per
-     *   tanggal, sehingga seluruh hari dianggap terpakai.
+     * - Kendaraan: tidak boleh dipakai lagi pada tanggal yang sama. Selain itu,
+     *   kendaraan yang masih berstatus "dipinjam" terkunci pada tanggal mana pun
+     *   sampai statusnya diubah menjadi "tersedia" (selesai).
      * - Ruangan: bentrok hanya bila rentang jam saling beririsan. Ruangan boleh
      *   dipinjam lagi pada tanggal yang sama setelah jam selesai sebelumnya.
      *
@@ -167,7 +197,6 @@ class Agenda extends Model
         }
 
         $query = static::query()
-            ->whereDate('date', $tanggal)
             ->where('jenis_pinjaman', $jenis)
             ->where('place', $tempat);
 
@@ -175,10 +204,18 @@ class Agenda extends Model
             $query->whereKeyNot($kecualiId);
         }
 
-        // Kendaraan: sekali pakai per tanggal (sepanjang hari).
+        // Kendaraan: sekali pakai per tanggal (sepanjang hari), dan tetap
+        // terkunci pada tanggal mana pun selama statusnya masih "dipinjam".
         if ($jenis !== 'ruangan') {
-            return $query->first();
+            return $query
+                ->where(function (Builder $query) use ($tanggal) {
+                    $query->whereDate('date', $tanggal)
+                        ->orWhere('status', self::STATUS_DIPINJAM);
+                })
+                ->first();
         }
+
+        $query->whereDate('date', $tanggal);
 
         // Ruangan tanpa jam dianggap memakai seluruh hari.
         if (blank($jamMulai) || blank($jamSelesai)) {
@@ -201,7 +238,11 @@ class Agenda extends Model
     /**
      * Daftar pemakaian tempat pada tanggal tertentu (untuk ketersediaan jadwal).
      *
-     * @return \Illuminate\Support\Collection<int, array{id: int, place: string, jam_mulai: ?string, jam_selesai: ?string, acara: string}>
+     * Untuk kendaraan, data yang masih berstatus "dipinjam" ikut disertakan
+     * meskipun tanggalnya berbeda karena kendaraan tersebut terkunci sampai
+     * statusnya diubah menjadi "tersedia".
+     *
+     * @return \Illuminate\Support\Collection<int, array{id: int, date: ?string, place: string, jam_mulai: ?string, jam_selesai: ?string, status: ?string, acara: string}>
      */
     public static function pemakaian(
         string $tanggal,
@@ -213,17 +254,27 @@ class Agenda extends Model
         }
 
         return static::query()
-            ->select(['id', 'place', 'jam_mulai', 'jam_selesai', 'participants'])
-            ->whereDate('date', $tanggal)
+            ->select(['id', 'date', 'place', 'jam_mulai', 'jam_selesai', 'status', 'participants'])
             ->where('jenis_pinjaman', $jenis)
+            ->when(
+                $jenis === 'kendaraan',
+                fn (Builder $query) => $query->where(function (Builder $query) use ($tanggal) {
+                    $query->whereDate('date', $tanggal)
+                        ->orWhere('status', self::STATUS_DIPINJAM);
+                }),
+                fn (Builder $query) => $query->whereDate('date', $tanggal),
+            )
             ->when($kecualiId !== null, fn (Builder $query) => $query->whereKeyNot($kecualiId))
+            ->orderBy('date')
             ->orderBy('jam_mulai')
             ->get()
             ->map(fn (self $agenda): array => [
                 'id' => (int) $agenda->id,
+                'date' => $agenda->date?->format('Y-m-d'),
                 'place' => (string) $agenda->place,
                 'jam_mulai' => filled($agenda->jam_mulai) ? substr((string) $agenda->jam_mulai, 0, 5) : null,
                 'jam_selesai' => filled($agenda->jam_selesai) ? substr((string) $agenda->jam_selesai, 0, 5) : null,
+                'status' => $agenda->status,
                 'acara' => (string) $agenda->participants,
             ]);
     }
