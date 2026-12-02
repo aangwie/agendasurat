@@ -16,6 +16,7 @@
                 ['title' => 'Surat Masuk', 'icon' => 'inbox', 'route' => 'surat-masuk.index'],
                 ['title' => 'Surat Keluar', 'icon' => 'paper-airplane', 'route' => 'surat-keluar.index'],
                 ['title' => 'Surat Tugas', 'icon' => 'clipboard-document-list', 'route' => 'surat-tugas.index'],
+                ['title' => 'SK Kadis', 'icon' => 'document-text', 'route' => 'sk-kadis.index'],
                 ['title' => 'Agenda', 'icon' => 'calendar', 'route' => 'agenda.index'],
                 ['title' => 'Jadwal Kegiatan', 'icon' => 'bell', 'route' => 'jadwal-kegiatan.index'],
                 ['title' => 'Klasifikasi', 'icon' => 'folder', 'route' => 'klasifikasi.index'],

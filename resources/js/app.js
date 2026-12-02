@@ -15,6 +15,7 @@ import { initPegawaiMultiselects } from './multiselect';
 import { initPegawaiManagement } from './pegawai-data';
 import { initOutgoingLetters } from './surat-keluar';
 import { initTaskLetters } from './surat-tugas';
+import { initSkKadisLetters } from './sk-kadis';
 import { initSearchableSelects } from './searchable-select';
 import { initWhatsappGateway, initWhatsappTest } from './whatsapp';
 
@@ -336,6 +337,7 @@ onReady(() => {
     initJadwalKegiatan();
     initOutgoingLetters();
     initTaskLetters();
+    initSkKadisLetters();
     initDateDisplays();
     initWhatsappGateway();
     initWhatsappTest();

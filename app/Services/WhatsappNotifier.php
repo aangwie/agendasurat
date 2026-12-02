@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\IncomingLetter;
 use App\Models\OutgoingLetter;
+use App\Models\SkKadisLetter;
 use App\Models\TaskLetter;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -125,6 +126,16 @@ class WhatsappNotifier
     }
 
     /**
+     * Kirim notifikasi SK Kadis baru ke seluruh administrator.
+     *
+     * @return array{ok: bool, sent: int, skipped: int, failed: int, message: string}
+     */
+    public function notifySkKadisLetter(SkKadisLetter $letter): array
+    {
+        return $this->notifyAdmins($this->skKadisLetterMessage($letter));
+    }
+
+    /**
      * Isi pesan notifikasi surat keluar.
      */
     public function outgoingLetterMessage(OutgoingLetter $letter): string
@@ -138,6 +149,14 @@ class WhatsappNotifier
     public function taskLetterMessage(TaskLetter $letter): string
     {
         return $this->letterMessage('Surat Tugas Baru', $letter);
+    }
+
+    /**
+     * Isi pesan notifikasi SK Kadis.
+     */
+    public function skKadisLetterMessage(SkKadisLetter $letter): string
+    {
+        return $this->letterMessage('SK Kadis Baru', $letter);
     }
 
     /**
@@ -554,7 +573,7 @@ class WhatsappNotifier
     /**
      * Susun isi pesan notifikasi surat.
      */
-    private function letterMessage(string $heading, OutgoingLetter|TaskLetter $letter): string
+    private function letterMessage(string $heading, OutgoingLetter|SkKadisLetter|TaskLetter $letter): string
     {
         $lines = [
             '*'.$heading.'*',

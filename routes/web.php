@@ -11,6 +11,7 @@ use App\Http\Controllers\OutgoingLetterController;
 use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SkKadisLetterController;
 use App\Http\Controllers\TaskLetterController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WhatsappGatewayController;
@@ -132,6 +133,11 @@ Route::middleware('auth')->group(function () {
     Route::post('surat-tugas', [TaskLetterController::class, 'store'])->name('surat-tugas.store');
     Route::put('surat-tugas/{taskLetter}', [TaskLetterController::class, 'update'])->name('surat-tugas.update');
     Route::delete('surat-tugas/{taskLetter}', [TaskLetterController::class, 'destroy'])->name('surat-tugas.destroy');
+
+    Route::get('sk-kadis', [SkKadisLetterController::class, 'index'])->name('sk-kadis.index');
+    Route::post('sk-kadis', [SkKadisLetterController::class, 'store'])->name('sk-kadis.store');
+    Route::put('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'update'])->name('sk-kadis.update');
+    Route::delete('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'destroy'])->name('sk-kadis.destroy');
 
     Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
     // Ketersediaan tempat/kendaraan untuk formulir (cek bentrok sebelum simpan).
