@@ -13,9 +13,9 @@ class DashboardController extends Controller
     /**
      * Show the application dashboard.
      *
-     * Catatan: kartu ringkasan memakai data nyata dari tabel surat, sedangkan
-     * daftar surat terbaru, agenda, dan rincian status masih berupa data contoh
-     * (placeholder) sampai modul terkait tersedia.
+     * Catatan: kartu ringkasan dan daftar surat terbaru memakai data nyata dari
+     * tabel surat masuk, sedangkan agenda dan rincian status masih berupa data
+     * contoh (placeholder) sampai modul terkait tersedia.
      */
     public function __invoke(): View
     {
@@ -109,48 +109,13 @@ class DashboardController extends Controller
 
         $maxVolume = max(1, collect($letterVolume)->max('value'));
 
-        $recentLetters = [
-            [
-                'number' => 'SM/2026/0148',
-                'subject' => 'Undangan Rapat Koordinasi Tata Usaha',
-                'party' => 'Dinas Pendidikan Provinsi',
-                'date' => '20 Nov 2026',
-                'status' => 'Baru',
-                'direction' => 'Masuk',
-            ],
-            [
-                'number' => 'SK/2026/0093',
-                'subject' => 'Permohonan Data Rekapitulasi Surat',
-                'party' => 'Bagian Umum Sekretariat',
-                'date' => '20 Nov 2026',
-                'status' => 'Diproses',
-                'direction' => 'Keluar',
-            ],
-            [
-                'number' => 'SM/2026/0147',
-                'subject' => 'Pemberitahuan Perubahan Jadwal Kegiatan',
-                'party' => 'Kecamatan Sukamaju',
-                'date' => '19 Nov 2026',
-                'status' => 'Selesai',
-                'direction' => 'Masuk',
-            ],
-            [
-                'number' => 'SK/2026/0092',
-                'subject' => 'Balasan Undangan Forum Koordinasi',
-                'party' => 'Inspektorat Daerah',
-                'date' => '18 Nov 2026',
-                'status' => 'Diarsipkan',
-                'direction' => 'Keluar',
-            ],
-            [
-                'number' => 'SM/2026/0146',
-                'subject' => 'Laporan Bulanan Arsip Surat Dinas',
-                'party' => 'Arsip Daerah',
-                'date' => '18 Nov 2026',
-                'status' => 'Baru',
-                'direction' => 'Masuk',
-            ],
-        ];
+        // Lima surat masuk terbaru untuk tabel "Surat Terbaru".
+        $recentLetters = IncomingLetter::query()
+            ->with('dispositions.user')
+            ->orderByDesc('received_date')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
 
         $agendas = [
             ['time' => '08.30', 'title' => 'Rapat koordinasi surat masuk', 'place' => 'Ruang Rapat Utama', 'tag' => 'Internal'],
@@ -180,6 +145,7 @@ class DashboardController extends Controller
             'letterVolume' => $letterVolume,
             'maxVolume' => $maxVolume,
             'totalLetters' => $totalLetters,
+            'incomingTotal' => $incomingTotal,
             'recentLetters' => $recentLetters,
             'agendas' => $agendas,
             'statusBreakdown' => $statusBreakdown,

@@ -1,13 +1,4 @@
 <x-layouts.app title="Dashboard">
-    @php
-        $statusStyles = [
-            'Baru' => 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
-            'Diproses' => 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
-            'Selesai' => 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
-            'Diarsipkan' => 'bg-zinc-100 text-zinc-600 ring-1 ring-zinc-200',
-        ];
-    @endphp
-
     <div class="space-y-6">
         {{-- Sapaan --}}
         <section class="relative overflow-hidden rounded-3xl bg-zinc-950 px-6 py-7 text-white shadow-lg shadow-zinc-900/10 sm:px-8">
@@ -195,7 +186,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 p-5 sm:p-6">
                     <div>
                         <h3 class="text-base font-bold text-zinc-900">Surat Terbaru</h3>
-                        <p class="mt-1 text-xs text-zinc-500">Lima surat terakhir yang dicatat</p>
+                        <p class="mt-1 text-xs text-zinc-500">Lima surat masuk terakhir yang dicatat</p>
                     </div>
 
                     <a href="{{ route('surat-masuk.index') }}"
@@ -205,80 +196,107 @@
                     </a>
                 </div>
 
-                {{-- Tabel untuk layar sedang ke atas --}}
-                <div class="hidden overflow-x-auto md:block">
-                    <table class="w-full text-left text-sm">
-                        <thead class="bg-zinc-50/80 text-[10px] tracking-wider text-zinc-500 uppercase">
+                {{-- Baris informasi ala datatable --}}
+                <div
+                    class="flex flex-col gap-1 border-b border-zinc-100 bg-zinc-50/60 px-4 py-3 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <p>
+                        Menampilkan
+                        <span class="font-semibold text-zinc-900">{{ $recentLetters->count() }}</span>
+                        dari
+                        <span class="font-semibold text-zinc-900">{{ number_format($incomingTotal, 0, ',', '.') }}</span>
+                        surat masuk
+                    </p>
+                    <p class="text-zinc-400">5 data terbaru</p>
+                </div>
+
+                {{-- Tabel model datatable --}}
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[54rem] text-left text-sm">
+                        <caption class="sr-only">Lima surat masuk terbaru</caption>
+
+                        <thead class="border-b border-zinc-100 bg-white text-[10px] tracking-wider text-zinc-500 uppercase">
                             <tr>
-                                <th scope="col" class="px-5 py-3 font-semibold sm:px-6">Surat</th>
-                                <th scope="col" class="px-5 py-3 font-semibold">Asal / Tujuan</th>
-                                <th scope="col" class="px-5 py-3 font-semibold">Tanggal</th>
-                                <th scope="col" class="px-5 py-3 font-semibold">Status</th>
+                                <th scope="col" class="w-14 px-4 py-3 font-semibold">No.</th>
+                                <th scope="col" class="w-40 px-4 py-3 font-semibold">Nomor Agenda</th>
+                                <th scope="col" class="w-36 px-4 py-3 font-semibold">Tanggal Diterima</th>
+                                <th scope="col" class="w-44 px-4 py-3 font-semibold">Nomor Surat</th>
+                                <th scope="col" class="w-52 px-4 py-3 font-semibold">Asal Surat</th>
+                                <th scope="col" class="px-4 py-3 font-semibold">Perihal</th>
+                                <th scope="col" class="w-40 px-4 py-3 font-semibold">Sifat</th>
                             </tr>
                         </thead>
+
                         <tbody class="divide-y divide-zinc-100">
-                            @foreach ($recentLetters as $letter)
-                                <tr class="transition hover:bg-zinc-50/70">
-                                    <td class="px-5 py-4 sm:px-6">
-                                        <div class="flex items-center gap-3">
-                                            <span
-                                                class="grid size-9 shrink-0 place-items-center rounded-lg bg-zinc-100 text-zinc-500">
-                                                <x-icon :name="$letter['direction'] === 'Masuk' ? 'inbox' : 'paper-airplane'"
-                                                    class="size-4" />
-                                            </span>
-                                            <div class="min-w-0">
-                                                <p class="max-w-[22rem] truncate font-semibold text-zinc-900">
-                                                    {{ $letter['subject'] }}
-                                                </p>
-                                                <p class="mt-0.5 font-mono text-[11px] text-zinc-400">
-                                                    {{ $letter['number'] }}
-                                                </p>
-                                            </div>
-                                        </div>
+                            @forelse ($recentLetters as $letter)
+                                <tr data-row class="transition hover:bg-rose-50/40">
+                                    <td class="px-4 py-3 align-top font-mono text-[11px] text-zinc-400">
+                                        {{ $loop->iteration }}
                                     </td>
-                                    <td class="px-5 py-4 text-zinc-600">{{ $letter['party'] }}</td>
-                                    <td class="px-5 py-4 whitespace-nowrap text-zinc-500">{{ $letter['date'] }}</td>
-                                    <td class="px-5 py-4">
-                                        <span class="badge {{ $statusStyles[$letter['status']] ?? 'bg-zinc-100 text-zinc-600' }}">
-                                            {{ $letter['status'] }}
+
+                                    <td class="px-4 py-3 align-top">
+                                        <span class="font-mono text-[13px] font-semibold whitespace-nowrap text-rose-600">
+                                            {{ $letter->agenda_number }}
                                         </span>
                                     </td>
+
+                                    <td class="px-4 py-3 align-top whitespace-nowrap text-zinc-600">
+                                        {{ $letter->received_date?->locale('id')->translatedFormat('d M Y') }}
+                                    </td>
+
+                                    <td class="px-4 py-3 align-top">
+                                        <span class="font-mono text-[12px] text-zinc-600">{{ $letter->letter_number }}</span>
+                                    </td>
+
+                                    <td class="px-4 py-3 align-top">
+                                        <span class="font-medium text-zinc-800">{{ $letter->sender }}</span>
+                                    </td>
+
+                                    <td class="px-4 py-3 align-top text-zinc-600">
+                                        <p class="line-clamp-2 max-w-[24rem]">{{ $letter->subject }}</p>
+                                    </td>
+
+                                    <td class="px-4 py-3 align-top">
+                                        @php
+                                            $sifat = $letter->sifat ?? [];
+                                            $sifatStyles = [
+                                                'segera' => 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
+                                                'terbuka' => 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+                                                'rahasia' => 'bg-rose-50 text-rose-700 ring-1 ring-rose-200',
+                                            ];
+                                        @endphp
+
+                                        @if ($sifat === [])
+                                            <span class="text-xs text-zinc-300">—</span>
+                                        @else
+                                            <div class="flex flex-wrap gap-1">
+                                                @foreach (\App\Models\IncomingLetter::SIFAT_OPTIONS as $value => $label)
+                                                    @if (in_array($value, $sifat, true))
+                                                        <span
+                                                            class="badge whitespace-nowrap {{ $sifatStyles[$value] ?? 'bg-zinc-100 text-zinc-600' }}">
+                                                            {{ $label }}
+                                                        </span>
+                                                    @endif
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="px-6 py-14 text-center">
+                                        <span
+                                            class="mx-auto grid size-12 place-items-center rounded-full bg-zinc-100 text-zinc-400">
+                                            <x-icon name="inbox" class="size-6" />
+                                        </span>
+
+                                        <p class="mt-3 text-sm font-semibold text-zinc-900">Belum ada surat masuk</p>
+                                        <p class="mt-1 text-xs text-zinc-500">Surat masuk terbaru akan tampil di sini.</p>
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
-
-                {{-- Daftar kartu untuk ponsel --}}
-                <ul class="divide-y divide-zinc-100 md:hidden">
-                    @foreach ($recentLetters as $letter)
-                        <li class="p-4">
-                            <div class="flex items-start gap-3">
-                                <span
-                                    class="grid size-9 shrink-0 place-items-center rounded-lg bg-zinc-100 text-zinc-500">
-                                    <x-icon :name="$letter['direction'] === 'Masuk' ? 'inbox' : 'paper-airplane'"
-                                        class="size-4" />
-                                </span>
-
-                                <div class="min-w-0 flex-1">
-                                    <p class="text-sm font-semibold text-zinc-900">{{ $letter['subject'] }}</p>
-                                    <p class="mt-0.5 font-mono text-[11px] text-zinc-400">{{ $letter['number'] }}</p>
-
-                                    <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
-                                        <span class="truncate">{{ $letter['party'] }}</span>
-                                        <span aria-hidden="true">&middot;</span>
-                                        <span>{{ $letter['date'] }}</span>
-                                    </div>
-
-                                    <span
-                                        class="badge mt-2 {{ $statusStyles[$letter['status']] ?? 'bg-zinc-100 text-zinc-600' }}">
-                                        {{ $letter['status'] }}
-                                    </span>
-                                </div>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
             </section>
 
             {{-- Status surat --}}
