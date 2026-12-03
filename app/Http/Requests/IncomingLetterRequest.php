@@ -6,6 +6,7 @@ use App\Models\IncomingLetter;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class IncomingLetterRequest extends FormRequest
@@ -57,13 +58,24 @@ class IncomingLetterRequest extends FormRequest
     {
         $letter = $this->route('incomingLetter');
 
+        // Nomor agenda dimulai lagi dari 0 setiap tahun baru, sehingga aturan
+        // unik dibatasi pada tahun surat (tahun tanggal diterima).
+        $year = rescue(
+            fn (): int => (int) Carbon::parse((string) $this->input('received_date'))->year,
+            (int) now()->year,
+            false,
+        );
+
         return [
             'agenda_number' => [
                 'required',
                 'string',
-                // Hanya digit angka tanpa nol di depan, mis. "1600".
-                'regex:/^[1-9][0-9]{0,9}$/',
-                Rule::unique('incoming_letters', 'agenda_number')->ignore($letter?->id),
+                // Digit angka tanpa nol di depan: "0" (awal tahun) atau
+                // angka positif seperti "1600".
+                'regex:/^(0|[1-9][0-9]{0,9})$/',
+                Rule::unique('incoming_letters', 'agenda_number')
+                    ->where(fn ($query) => $query->where('year', $year))
+                    ->ignore($letter?->id),
             ],
             'received_date' => ['required', 'date', 'before_or_equal:today'],
             'letter_date' => ['required', 'date'],
@@ -84,8 +96,8 @@ class IncomingLetterRequest extends FormRequest
     {
         return [
             'agenda_number.required' => 'Nomor agenda wajib diisi.',
-            'agenda_number.unique' => 'Nomor agenda tersebut sudah dipakai surat lain.',
-            'agenda_number.regex' => 'Nomor agenda harus berupa angka bulat positif, tanpa huruf, spasi, atau tanda baca (maksimal 10 digit).',
+            'agenda_number.unique' => 'Nomor agenda tersebut sudah dipakai surat lain pada tahun yang sama.',
+            'agenda_number.regex' => 'Nomor agenda harus berupa angka bulat tanpa huruf, spasi, atau tanda baca (0 untuk surat pertama di awal tahun, maksimal 10 digit).',
             'received_date.required' => 'Tanggal diterima wajib diisi.',
             'received_date.date' => 'Tanggal diterima tidak valid.',
             'received_date.before_or_equal' => 'Tanggal diterima tidak boleh melebihi hari ini.',

@@ -40,7 +40,18 @@ class IncomingLetter extends Model
     public const ATTACHMENT_DISK = 'local';
 
     /**
+     * Jumlah tahun ke belakang yang selalu tersedia pada filter tahun.
+     *
+     * Pilihan filter berisi tahun berjalan ditambah tahun-tahun sebelumnya
+     * sebanyak angka ini (5 tahun ke belakang + tahun sekarang).
+     */
+    public const YEAR_FILTER_YEARS_BACK = 5;
+
+    /**
      * The attributes that are mass assignable.
+     *
+     * Kolom `year` tidak termasuk: nilainya selalu diturunkan dari
+     * `received_date` lewat event `saving`.
      *
      * @var list<string>
      */
@@ -64,10 +75,25 @@ class IncomingLetter extends Model
     protected function casts(): array
     {
         return [
+            'year' => 'integer',
             'received_date' => 'date',
             'letter_date' => 'date',
             'sifat' => 'array',
         ];
+    }
+
+    /**
+     * Tahun agenda selalu mengikuti tanggal diterima surat.
+     *
+     * Nomor agenda dimulai lagi dari 1 setiap tahun baru, sehingga tahun
+     * disimpan bersama surat agar daftar dapat difilter per tahun dan
+     * keunikan nomor agenda hanya berlaku dalam tahun yang sama.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $letter): void {
+            $letter->year = (int) ($letter->received_date?->year ?? now()->year);
+        });
     }
 
     /**
@@ -211,22 +237,77 @@ class IncomingLetter extends Model
     }
 
     /**
-     * Nomor agenda terbesar yang saat ini tercatat (0 bila belum ada).
+     * Batasi daftar surat pada tahun agenda tertentu.
+     */
+    public function scopeForYear(Builder $query, int $year): Builder
+    {
+        return $query->where('year', $year);
+    }
+
+    /**
+     * Daftar tahun untuk filter surat masuk (terbaru lebih dulu).
+     *
+     * Pilihan selalu berisi tahun berjalan dan 5 tahun ke belakang, sehingga
+     * tahun baru langsung dapat dipilih walaupun belum ada surat tercatat
+     * (nomor agenda tahun tersebut otomatis dimulai lagi dari 1).
+     *
+     * Tahun lain yang masih memiliki surat ikut disertakan agar data lama
+     * tetap dapat dibuka lewat filter.
+     *
+     * @return Collection<int, int>
+     */
+    public static function availableYears(): Collection
+    {
+        $currentYear = (int) now()->year;
+
+        $years = collect(range($currentYear, $currentYear - self::YEAR_FILTER_YEARS_BACK));
+
+        return $years
+            ->merge(
+                static::query()
+                    ->whereNotNull('year')
+                    ->distinct()
+                    ->pluck('year'),
+            )
+            ->map(fn (int|string $year): int => (int) $year)
+            ->unique()
+            ->sortDesc()
+            ->values();
+    }
+
+    /**
+     * Nomor agenda terbesar pada satu tahun (0 bila belum ada).
      *
      * Nomor agenda disimpan sebagai string digit. Penambahan `+ 0` membuat
      * perbandingan berjalan numerik pada MySQL maupun SQLite, dan data lama
      * berformat lain (mis. "SM/2026/001") otomatis dihitung 0 sehingga diabaikan.
+     *
+     * Nomor agenda dimulai lagi dari 0 setiap tahun baru, jadi perhitungan
+     * dibatasi pada tahun surat (`$year`, default tahun berjalan).
      */
-    public static function maxAgendaNumber(): int
+    public static function maxAgendaNumber(?int $year = null): int
     {
-        return (int) static::query()->max(DB::raw('agenda_number + 0'));
+        return (int) static::query()
+            ->forYear($year ?? (int) now()->year)
+            ->max(DB::raw('agenda_number + 0'));
     }
 
     /**
-     * Nomor agenda berikutnya: nomor terbesar saat ini + 1, mis. 1699 => 1700.
+     * Nomor agenda berikutnya pada satu tahun.
+     *
+     * Tahun yang belum memiliki surat dimulai dari 0 (bukan 1), sedangkan
+     * surat berikutnya memakai nomor agenda terakhir + 1 (mis. 0 => 1,
+     * 1699 => 1700).
      */
-    public static function suggestAgendaNumber(): string
+    public static function suggestAgendaNumber(?int $year = null): string
     {
-        return (string) (static::maxAgendaNumber() + 1);
+        $year ??= (int) now()->year;
+
+        // Awal tahun: belum ada surat sama sekali pada tahun tersebut.
+        if (! static::query()->forYear($year)->exists()) {
+            return '0';
+        }
+
+        return (string) (static::maxAgendaNumber($year) + 1);
     }
 }

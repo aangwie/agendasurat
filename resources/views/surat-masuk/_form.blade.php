@@ -130,9 +130,9 @@
                             :value="now()->format('Y-m-d')" maxlength="10" />
 
                         <x-input-field name="agenda_number" label="Nomor Agenda" icon="document-text"
-                            type="number" inputmode="numeric" min="1" step="1"
-                            :value="$suggestedAgendaNumber" placeholder="1600"
-                            hint="Berupa digit angka. Disarankan otomatis dari nomor agenda terbesar saat ini + 1." />
+                            type="number" inputmode="numeric" min="0" step="1"
+                            :value="$suggestedAgendaNumber" placeholder="0"
+                            :hint="'Berupa digit angka. Dimulai dari 0 di awal tahun, lalu nomor agenda terakhir tahun '.$year.' + 1.'" />
                     </div>
                 </div>
 

@@ -9,6 +9,9 @@
     'required' => true,
 ])
 
+{{-- `filled()` dipakai (bukan `@if ($placeholder)`) karena placeholder "0"
+     pada nomor agenda dianggap falsy oleh PHP bila memakai if biasa. --}}
+
 <div>
     <label for="{{ $name }}" class="form-label">
         @if ($icon)
@@ -23,7 +26,7 @@
     </label>
 
     <input id="{{ $name }}" name="{{ $name }}" type="{{ $type }}" value="{{ old($name, $value) }}"
-        @if ($placeholder) placeholder="{{ $placeholder }}" @endif
+        @if (filled($placeholder)) placeholder="{{ $placeholder }}" @endif
         @if ($required) required @endif
         @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror
         {{ $attributes->class(['form-input', 'form-input-error' => $errors->has($name)]) }}>

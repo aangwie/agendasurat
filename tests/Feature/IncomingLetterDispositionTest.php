@@ -137,7 +137,7 @@ class IncomingLetterDispositionTest extends TestCase
 
         $this->actingAs($manager)->post(route('surat-masuk.store'), $this->payload([
             'attachment' => UploadedFile::fake()->create('ignored.pdf', 20, 'application/pdf'),
-        ]))->assertRedirect(route('surat-masuk.index'));
+        ]))->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]));
 
         $letter = IncomingLetter::query()->firstOrFail();
 

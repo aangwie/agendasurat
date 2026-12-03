@@ -10,7 +10,7 @@
                         <p class="mt-1.5 text-3xl font-extrabold tracking-tight text-zinc-900">
                             {{ number_format($totalLetters, 0, ',', '.') }}
                         </p>
-                        <p class="mt-1 text-xs text-zinc-400">seluruh surat tercatat</p>
+                        <p class="mt-1 text-xs text-zinc-400">surat tercatat tahun {{ $year }}</p>
                     </div>
                     <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-100">
                         <x-icon name="inbox" class="size-5" />
@@ -25,7 +25,9 @@
                         <p class="mt-1.5 text-3xl font-extrabold tracking-tight text-zinc-900">
                             {{ number_format($monthLetters, 0, ',', '.') }}
                         </p>
-                        <p class="mt-1 text-xs text-zinc-400">{{ now()->locale('id')->translatedFormat('F Y') }}</p>
+                        <p class="mt-1 text-xs text-zinc-400">
+                            {{ now()->locale('id')->translatedFormat('F') }} {{ $year }}
+                        </p>
                     </div>
                     <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-zinc-100 text-zinc-600">
                         <x-icon name="calendar" class="size-5" />
@@ -40,7 +42,9 @@
                         <p class="mt-1.5 font-mono text-3xl font-extrabold tracking-tight text-rose-600">
                             {{ $suggestedAgendaNumber }}
                         </p>
-                        <p class="mt-1 text-xs text-zinc-400">nomor terbesar saat ini + 1</p>
+                        <p class="mt-1 text-xs text-zinc-400">
+                            nomor terakhir tahun {{ $year }} + 1, dimulai dari 0
+                        </p>
                     </div>
                     <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-zinc-900 text-white">
                         <x-icon name="document-text" class="size-5" />
@@ -72,6 +76,13 @@
                             </svg>
                         </span>
                     </div>
+
+                    <select name="tahun" data-table-filter aria-label="Filter tahun surat"
+                        title="Tahun agenda surat" class="form-input py-2.5 sm:w-32">
+                        @foreach ($years as $option)
+                            <option value="{{ $option }}" @selected($year === $option)>{{ $option }}</option>
+                        @endforeach
+                    </select>
 
                     <select name="per_page" data-table-per-page aria-label="Jumlah data per halaman"
                         class="form-input py-2.5 sm:w-36">

@@ -36,6 +36,9 @@ class IncomingLetterController extends Controller
 
     /**
      * Display the incoming letters datatable.
+     *
+     * Daftar surat selalu dibatasi pada satu tahun agenda (default tahun
+     * berjalan) karena nomor agenda dimulai lagi dari 1 setiap tahun baru.
      */
     public function index(Request $request): View|Response
     {
@@ -46,8 +49,15 @@ class IncomingLetterController extends Controller
             $perPage = self::DEFAULT_PER_PAGE;
         }
 
+        $currentYear = (int) now()->year;
+        $requestedYear = filter_var($request->query('tahun'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1900, 'max_range' => 2999],
+        ]);
+        $year = $requestedYear === false ? $currentYear : (int) $requestedYear;
+
         $letters = IncomingLetter::query()
             ->with('dispositions.user')
+            ->forYear($year)
             ->search($search)
             ->orderByDesc('received_date')
             ->orderByDesc('id')
@@ -57,13 +67,16 @@ class IncomingLetterController extends Controller
         $data = [
             'letters' => $letters,
             'search' => $search,
+            'year' => $year,
+            'years' => IncomingLetter::availableYears(),
             'perPage' => $perPage,
             'perPageOptions' => self::PER_PAGE_OPTIONS,
-            'totalLetters' => IncomingLetter::query()->count(),
+            'totalLetters' => IncomingLetter::query()->forYear($year)->count(),
             'monthLetters' => IncomingLetter::query()
-                ->whereBetween('received_date', [now()->startOfMonth(), now()->endOfMonth()])
+                ->forYear($year)
+                ->whereMonth('received_date', now()->month)
                 ->count(),
-            'suggestedAgendaNumber' => IncomingLetter::suggestAgendaNumber(),
+            'suggestedAgendaNumber' => IncomingLetter::suggestAgendaNumber($year),
             // Akun bidang lain hanya boleh membaca (tombol tambah/edit/hapus disembunyikan).
             'canManage' => $request->user()->canManageIncomingLetters(),
             'openForm' => session('open_form'),
@@ -86,7 +99,7 @@ class IncomingLetterController extends Controller
         $letter = IncomingLetter::create($request->validated());
 
         return redirect()
-            ->route('surat-masuk.index')
+            ->route('surat-masuk.index', ['tahun' => $letter->year])
             ->with('status', "Surat masuk {$letter->agenda_number} berhasil ditambahkan.");
     }
 
@@ -98,7 +111,7 @@ class IncomingLetterController extends Controller
         $incomingLetter->update($request->validated());
 
         return redirect()
-            ->route('surat-masuk.index')
+            ->route('surat-masuk.index', ['tahun' => $incomingLetter->year])
             ->with('status', "Surat masuk {$incomingLetter->agenda_number} berhasil diperbarui.");
     }
 
@@ -108,12 +121,13 @@ class IncomingLetterController extends Controller
     public function destroy(IncomingLetter $incomingLetter): RedirectResponse
     {
         $agendaNumber = $incomingLetter->agenda_number;
+        $year = (int) $incomingLetter->year;
 
         $incomingLetter->deleteAttachment();
         $incomingLetter->delete();
 
         return redirect()
-            ->route('surat-masuk.index')
+            ->route('surat-masuk.index', ['tahun' => $year])
             ->with('status', "Surat masuk {$agendaNumber} berhasil dihapus.");
     }
 

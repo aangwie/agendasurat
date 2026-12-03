@@ -16,6 +16,8 @@ export function initServerDatatable() {
     const search = root.querySelector('[data-table-search]');
     const perPage = root.querySelector('[data-table-per-page]');
     const spinner = root.querySelector('[data-table-spinner]');
+    // Filter tambahan (mis. pilihan tahun) yang ikut dikirim ke server.
+    const filters = Array.from(form?.querySelectorAll('[data-table-filter]') ?? []);
 
     if (!results || !form) {
         return;
@@ -34,6 +36,22 @@ export function initServerDatatable() {
         } else {
             params.delete('q');
         }
+
+        filters.forEach((filter) => {
+            const name = filter.getAttribute('name');
+
+            if (!name) {
+                return;
+            }
+
+            const value = (filter.value ?? '').trim();
+
+            if (value !== '') {
+                params.set(name, value);
+            } else {
+                params.delete(name);
+            }
+        });
 
         if (perPage?.value) {
             params.set('per_page', perPage.value);
@@ -96,6 +114,17 @@ export function initServerDatatable() {
     });
 
     perPage?.addEventListener('change', reload);
+
+    // Filter tambahan (mis. pilihan tahun) memuat ulang halaman secara penuh,
+    // bukan lewat AJAX. Kartu ringkasan (total, bulan ini, nomor agenda
+    // berikutnya) dan saran nomor agenda pada formulir juga bergantung pada
+    // tahun terpilih, sehingga semuanya harus dirender ulang oleh server.
+    filters.forEach((filter) => {
+        filter.addEventListener('change', () => {
+            window.clearTimeout(debounce);
+            form.submit();
+        });
+    });
 
     results.addEventListener('click', (event) => {
         const link = event.target.closest('a[data-table-page], a[data-table-reset]');

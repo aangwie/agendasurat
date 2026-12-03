@@ -20,10 +20,17 @@ class IncomingLetterSeeder extends Seeder
 
         // Non-destruktif: hanya menambah data contoh yang belum ada.
         // Data surat yang sudah tersimpan tidak pernah dihapus/ditimpa.
+        // Nomor agenda diulang setiap tahun, jadi pengecekan dibatasi pada
+        // tahun berjalan (sama seperti tanggal diterima contoh di bawah).
         foreach (range(1, 28) as $i) {
             $agendaNumber = (string) $i;
 
-            if (IncomingLetter::query()->where('agenda_number', $agendaNumber)->exists()) {
+            $exists = IncomingLetter::query()
+                ->where('year', now()->year)
+                ->where('agenda_number', $agendaNumber)
+                ->exists();
+
+            if ($exists) {
                 continue;
             }
 

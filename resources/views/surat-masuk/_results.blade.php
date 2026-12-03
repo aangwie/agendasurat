@@ -23,6 +23,7 @@
         dari
         <span class="font-semibold text-zinc-900">{{ number_format($total, 0, ',', '.') }}</span>
         surat masuk
+        <span class="text-zinc-400">tahun {{ $year }}</span>
         @if ($search !== '')
             <span class="text-zinc-400">&middot; pencarian “{{ $search }}”</span>
         @endif
@@ -151,16 +152,16 @@
 
                         <p class="mt-1 text-xs text-zinc-500">
                             @if ($search !== '')
-                                Tidak ada data yang cocok dengan “{{ $search }}”.
+                                Tidak ada data tahun {{ $year }} yang cocok dengan “{{ $search }}”.
                             @elseif ($canManage)
-                                Mulai catat surat masuk pertama Anda.
+                                Belum ada surat masuk yang tercatat pada tahun {{ $year }}. Mulai catat surat masuk pertama Anda.
                             @else
-                                Belum ada surat masuk yang tercatat.
+                                Belum ada surat masuk yang tercatat pada tahun {{ $year }}.
                             @endif
                         </p>
 
                         @if ($search !== '')
-                            <a href="{{ route('surat-masuk.index', ['per_page' => $perPage]) }}"
+                            <a href="{{ route('surat-masuk.index', ['tahun' => $year, 'per_page' => $perPage]) }}"
                                 class="btn btn-secondary mt-4" data-table-reset>
                                 <x-icon name="x-mark" class="size-4" />
                                 Bersihkan pencarian

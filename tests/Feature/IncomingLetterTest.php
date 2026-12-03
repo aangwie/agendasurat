@@ -90,13 +90,14 @@ class IncomingLetterTest extends TestCase
     {
         $this->actingAs($this->manager())
             ->post('/surat-masuk', $this->payload())
-            ->assertRedirect(route('surat-masuk.index'))
+            ->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]))
             ->assertSessionHas('status');
 
         $this->assertDatabaseHas('incoming_letters', [
             'agenda_number' => '1600',
             'letter_number' => '005/123/DISKOMINFO/2026',
             'sender' => 'Dinas Pendidikan Provinsi',
+            'year' => now()->year,
         ]);
 
         $this->assertSame(
@@ -219,7 +220,7 @@ class IncomingLetterTest extends TestCase
 
         $this->actingAs($this->manager())
             ->post('/surat-masuk', $this->payload(['letter_date' => $futureDate]))
-            ->assertRedirect(route('surat-masuk.index'))
+            ->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('incoming_letters', [
@@ -267,9 +268,10 @@ class IncomingLetterTest extends TestCase
             ->post('/surat-masuk', $this->payload(['letter_number' => '999/999/XXX/2026']))
             ->assertSessionHasErrors('agenda_number');
     }
+
     public function test_the_agenda_number_must_be_digits(): void
     {
-        foreach (['SM/2026/001', '16OO', '1600A', '0', '-5', '16 00'] as $invalid) {
+        foreach (['SM/2026/001', '16OO', '1600A', '-5', '16 00'] as $invalid) {
             $this->actingAs($this->manager())
                 ->post('/surat-masuk', $this->payload(['agenda_number' => $invalid]))
                 ->assertSessionHasErrors('agenda_number');
@@ -278,11 +280,27 @@ class IncomingLetterTest extends TestCase
         $this->assertSame(0, IncomingLetter::query()->count());
     }
 
+    public function test_the_agenda_number_zero_is_accepted_as_the_first_letter_of_the_year(): void
+    {
+        $this->actingAs($this->manager())
+            ->post('/surat-masuk', $this->payload(['agenda_number' => '0']))
+            ->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('incoming_letters', [
+            'agenda_number' => '0',
+            'year' => now()->year,
+        ]);
+
+        // Nomor agenda berikutnya melanjutkan nomor terakhir + 1.
+        $this->assertSame('1', IncomingLetter::suggestAgendaNumber());
+    }
+
     public function test_the_agenda_number_is_stored_without_leading_zeros(): void
     {
         $this->actingAs($this->manager())
             ->post('/surat-masuk', $this->payload(['agenda_number' => '001600']))
-            ->assertRedirect(route('surat-masuk.index'))
+            ->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]))
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('incoming_letters', ['agenda_number' => '1600']);
@@ -297,11 +315,10 @@ class IncomingLetterTest extends TestCase
             ->assertOk()
             ->assertSee('name="agenda_number"', escape: false)
             ->assertSee('type="number"', escape: false)
-            ->assertSee('placeholder="1600"', escape: false)
+            ->assertSee('placeholder="0"', escape: false)
+            ->assertSee('min="0"', escape: false)
             ->assertSee('value="1601"', escape: false);
     }
-
-
 
     public function test_the_received_date_cannot_be_in_the_future(): void
     {
@@ -319,7 +336,7 @@ class IncomingLetterTest extends TestCase
                 'sender' => 'Inspektorat Daerah',
                 'subject' => 'Permohonan Data Rekapitulasi Surat',
             ]))
-            ->assertRedirect(route('surat-masuk.index'))
+            ->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]))
             ->assertSessionHas('status');
 
         $this->assertDatabaseHas('incoming_letters', [
@@ -335,7 +352,7 @@ class IncomingLetterTest extends TestCase
 
         $this->actingAs($this->manager())
             ->delete("/surat-masuk/{$letter->id}")
-            ->assertRedirect(route('surat-masuk.index'))
+            ->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]))
             ->assertSessionHas('status');
 
         $this->assertDatabaseMissing('incoming_letters', ['id' => $letter->id]);
@@ -369,7 +386,7 @@ class IncomingLetterTest extends TestCase
         // Administrator diperbolehkan.
         $this->actingAs(User::factory()->admin()->create())
             ->post('/surat-masuk', $this->payload(['agenda_number' => '1602']))
-            ->assertRedirect(route('surat-masuk.index'));
+            ->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]));
 
         $this->assertSame(2, IncomingLetter::query()->count());
     }
@@ -710,7 +727,8 @@ class IncomingLetterTest extends TestCase
 
     public function test_the_agenda_number_suggestion_is_the_highest_number_plus_one(): void
     {
-        $this->assertSame('1', IncomingLetter::suggestAgendaNumber());
+        // Awal tahun tanpa surat: nomor agenda dimulai dari 0.
+        $this->assertSame('0', IncomingLetter::suggestAgendaNumber());
 
         IncomingLetter::create($this->payload(['agenda_number' => '1600']));
         $this->assertSame('1601', IncomingLetter::suggestAgendaNumber());
@@ -721,6 +739,17 @@ class IncomingLetterTest extends TestCase
 
         IncomingLetter::create($this->payload(['agenda_number' => '1700']));
         $this->assertSame('1701', IncomingLetter::suggestAgendaNumber());
+    }
+
+    public function test_the_agenda_number_suggestion_starts_at_zero_and_continues_with_the_last_number(): void
+    {
+        $this->assertSame('0', IncomingLetter::suggestAgendaNumber());
+
+        IncomingLetter::create($this->payload(['agenda_number' => '0']));
+        $this->assertSame('1', IncomingLetter::suggestAgendaNumber());
+
+        IncomingLetter::create($this->payload(['agenda_number' => '1']));
+        $this->assertSame('2', IncomingLetter::suggestAgendaNumber());
     }
 
     public function test_the_agenda_number_suggestion_ignores_legacy_non_numeric_values(): void
@@ -739,7 +768,7 @@ class IncomingLetterTest extends TestCase
             ->get('/surat-masuk')
             ->assertOk()
             ->assertSee('Nomor Agenda Berikutnya')
-            ->assertSee('nomor terbesar saat ini + 1')
+            ->assertSee('nomor terakhir tahun '.now()->year.' + 1, dimulai dari 0')
             ->getContent();
 
         // Periksa nilai di dalam kartu, bukan nilai pada formulir.
@@ -747,5 +776,265 @@ class IncomingLetterTest extends TestCase
         $this->assertNotFalse($cardStart);
 
         $this->assertStringContainsString('1601', substr($content, $cardStart, 600));
+    }
+
+    public function test_the_year_filter_defaults_to_the_current_year(): void
+    {
+        IncomingLetter::create($this->payload(['agenda_number' => '1600', 'sender' => 'Kantor Tahun Ini']));
+
+        IncomingLetter::create($this->payload([
+            'agenda_number' => '1599',
+            'sender' => 'Kantor Tahun Lalu',
+            'received_date' => now()->subYear()->format('Y-m-d'),
+        ]));
+
+        $content = $this->actingAs(User::factory()->create())
+            ->get('/surat-masuk')
+            ->assertOk()
+            ->assertSee('name="tahun"', escape: false)
+            ->assertSee('data-table-filter', escape: false)
+            ->assertSee('Kantor Tahun Ini')
+            ->assertDontSee('Kantor Tahun Lalu')
+            ->assertSee('surat tercatat tahun '.now()->year)
+            ->getContent();
+
+        // Tahun berjalan otomatis terpilih pada dropdown filter.
+        $this->assertMatchesRegularExpression(
+            '/<option value="'.now()->year.'"\s+selected/',
+            $content,
+        );
+    }
+
+    public function test_the_year_filter_lists_the_current_year_and_five_years_back(): void
+    {
+        $currentYear = (int) now()->year;
+
+        $content = $this->actingAs(User::factory()->create())
+            ->get('/surat-masuk')
+            ->assertOk()
+            ->getContent();
+
+        // Ambil hanya pilihan pada <select name="tahun">.
+        $start = strpos($content, 'name="tahun"');
+        $this->assertNotFalse($start);
+
+        $select = substr($content, $start, strpos($content, '</select>', $start) - $start);
+
+        preg_match_all('/<option value="(\d{4})"/', $select, $matches);
+        $years = array_map('intval', $matches[1]);
+
+        // Tahun sekarang + 5 tahun ke belakang (6 pilihan, terbaru lebih dulu).
+        $this->assertSame(
+            range($currentYear, $currentYear - IncomingLetter::YEAR_FILTER_YEARS_BACK),
+            $years,
+        );
+    }
+
+    public function test_the_year_filter_keeps_older_years_that_still_have_letters(): void
+    {
+        $oldYear = (int) now()->year - 8;
+
+        IncomingLetter::create($this->payload([
+            'agenda_number' => '1',
+            'sender' => 'Kantor Arsip Lama',
+            'received_date' => now()->subYears(8)->format('Y-m-d'),
+        ]));
+
+        // Tahun lama di luar rentang 5 tahun tetap tersedia agar datanya terbuka.
+        $this->assertTrue(IncomingLetter::availableYears()->contains($oldYear));
+
+        $this->actingAs(User::factory()->create())
+            ->get('/surat-masuk?tahun='.$oldYear)
+            ->assertOk()
+            ->assertSee('Kantor Arsip Lama')
+            ->assertSee('surat tercatat tahun '.$oldYear);
+    }
+
+    public function test_the_year_filter_shows_only_letters_of_the_selected_year(): void
+    {
+        $lastYear = (int) now()->subYear()->year;
+
+        IncomingLetter::create($this->payload(['agenda_number' => '1600', 'sender' => 'Kantor Tahun Ini']));
+
+        IncomingLetter::create($this->payload([
+            'agenda_number' => '1',
+            'sender' => 'Kantor Tahun Lalu',
+            'received_date' => now()->subYear()->format('Y-m-d'),
+        ]));
+
+        $this->actingAs(User::factory()->create())
+            ->get('/surat-masuk?tahun='.$lastYear)
+            ->assertOk()
+            ->assertSee('Kantor Tahun Lalu')
+            ->assertDontSee('Kantor Tahun Ini')
+            ->assertSee('surat tercatat tahun '.$lastYear);
+    }
+
+    public function test_an_invalid_year_filter_falls_back_to_the_current_year(): void
+    {
+        IncomingLetter::create($this->payload(['sender' => 'Kantor Tahun Ini']));
+
+        $user = User::factory()->create();
+
+        foreach (['abc', '1800'] as $invalid) {
+            $this->actingAs($user)
+                ->get('/surat-masuk?tahun='.$invalid)
+                ->assertOk()
+                ->assertSee('Kantor Tahun Ini');
+        }
+    }
+
+    public function test_the_agenda_number_suggestion_restarts_in_a_new_year(): void
+    {
+        $lastYear = (int) now()->subYear()->year;
+
+        IncomingLetter::create($this->payload([
+            'agenda_number' => '1600',
+            'received_date' => now()->subYear()->format('Y-m-d'),
+        ]));
+
+        // Tahun berjalan belum punya surat: nomor agenda dimulai dari 0.
+        $this->assertSame('0', IncomingLetter::suggestAgendaNumber());
+        $this->assertSame('0', IncomingLetter::suggestAgendaNumber((int) now()->year));
+
+        // Tahun lalu tetap melanjutkan nomor terakhirnya.
+        $this->assertSame('1601', IncomingLetter::suggestAgendaNumber($lastYear));
+
+        IncomingLetter::create($this->payload(['agenda_number' => '0']));
+
+        $this->assertSame('1', IncomingLetter::suggestAgendaNumber());
+        $this->assertSame('1601', IncomingLetter::suggestAgendaNumber($lastYear));
+    }
+
+    public function test_the_agenda_number_can_be_reused_in_a_different_year(): void
+    {
+        $lastYear = (int) now()->subYear()->year;
+
+        IncomingLetter::create($this->payload([
+            'agenda_number' => '1',
+            'received_date' => now()->subYear()->format('Y-m-d'),
+        ]));
+
+        $this->actingAs($this->manager())
+            ->post('/surat-masuk', $this->payload(['agenda_number' => '1']))
+            ->assertRedirect(route('surat-masuk.index', ['tahun' => now()->year]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, IncomingLetter::query()->where('agenda_number', '1')->count());
+        $this->assertSame(1, IncomingLetter::query()->where('year', $lastYear)->count());
+        $this->assertSame(1, IncomingLetter::query()->where('year', now()->year)->count());
+    }
+
+    public function test_the_agenda_number_stays_unique_within_the_same_year(): void
+    {
+        IncomingLetter::create($this->payload(['agenda_number' => '1600']));
+
+        $this->actingAs($this->manager())
+            ->post('/surat-masuk', $this->payload(['agenda_number' => '1600']))
+            ->assertSessionHasErrors('agenda_number');
+
+        $this->assertSame(1, IncomingLetter::query()->count());
+    }
+
+    public function test_the_next_agenda_card_starts_at_zero_when_the_year_has_no_letter(): void
+    {
+        $content = $this->actingAs($this->manager())
+            ->get('/surat-masuk')
+            ->assertOk()
+            ->assertSee('Nomor Agenda Berikutnya')
+            ->assertSee('value="0"', escape: false)
+            ->getContent();
+
+        $cardStart = strpos($content, 'Nomor Agenda Berikutnya');
+        $this->assertNotFalse($cardStart);
+        $this->assertMatchesRegularExpression('/font-mono[^>]*>\s*0\s*</', substr($content, $cardStart, 600));
+    }
+
+    public function test_the_next_agenda_card_and_form_follow_the_selected_year(): void
+    {
+        $lastYear = (int) now()->subYear()->year;
+
+        IncomingLetter::create($this->payload([
+            'agenda_number' => '7',
+            'received_date' => now()->subYear()->format('Y-m-d'),
+        ]));
+
+        $content = $this->actingAs($this->manager())
+            ->get('/surat-masuk?tahun='.$lastYear)
+            ->assertOk()
+            ->assertSee('Nomor Agenda Berikutnya')
+            ->assertSee('nomor terakhir tahun '.$lastYear.' + 1, dimulai dari 0')
+            ->assertSee('value="8"', escape: false)
+            ->getContent();
+
+        $cardStart = strpos($content, 'Nomor Agenda Berikutnya');
+        $this->assertNotFalse($cardStart);
+        $this->assertMatchesRegularExpression('/font-mono[^>]*>\s*8\s*</', substr($content, $cardStart, 600));
+    }
+
+    public function test_the_next_agenda_number_uses_the_last_number_of_the_selected_year(): void
+    {
+        $lastYear = (int) now()->subYear()->year;
+
+        // Tahun berjalan punya nomor besar, tahun lalu hanya 12.
+        IncomingLetter::create($this->payload(['agenda_number' => '1699']));
+
+        IncomingLetter::create($this->payload([
+            'agenda_number' => '11',
+            'received_date' => now()->subYear()->format('Y-m-d'),
+        ]));
+
+        IncomingLetter::create($this->payload([
+            'agenda_number' => '12',
+            'received_date' => now()->subYear()->format('Y-m-d'),
+        ]));
+
+        $user = $this->manager();
+
+        // Tahun berjalan: nomor terakhir 1699 + 1.
+        $current = $this->actingAs($user)
+            ->get('/surat-masuk')
+            ->assertOk()
+            ->getContent();
+
+        $currentCard = strpos($current, 'Nomor Agenda Berikutnya');
+        $this->assertNotFalse($currentCard);
+        $this->assertMatchesRegularExpression('/font-mono[^>]*>\s*1700\s*</', substr($current, $currentCard, 600));
+
+        // Tahun lalu: nomor terakhir 12 + 1 (bukan 1700).
+        $previous = $this->actingAs($user)
+            ->get('/surat-masuk?tahun='.$lastYear)
+            ->assertOk()
+            ->assertSee('nomor terakhir tahun '.$lastYear.' + 1, dimulai dari 0')
+            ->assertSee('value="13"', escape: false)
+            ->getContent();
+
+        $previousCard = strpos($previous, 'Nomor Agenda Berikutnya');
+        $this->assertNotFalse($previousCard);
+        $this->assertMatchesRegularExpression('/font-mono[^>]*>\s*13\s*</', substr($previous, $previousCard, 600));
+        $this->assertDoesNotMatchRegularExpression('/font-mono[^>]*>\s*1700\s*</', substr($previous, $previousCard, 600));
+
+        // Tahun lain yang belum punya surat: dimulai dari 0.
+        $empty = $this->actingAs($user)
+            ->get('/surat-masuk?tahun='.($lastYear - 1))
+            ->assertOk()
+            ->getContent();
+
+        $emptyCard = strpos($empty, 'Nomor Agenda Berikutnya');
+        $this->assertNotFalse($emptyCard);
+        $this->assertMatchesRegularExpression('/font-mono[^>]*>\s*0\s*</', substr($empty, $emptyCard, 600));
+    }
+
+    public function test_the_year_filter_reloads_the_page_so_the_agenda_suggestion_follows_the_year(): void
+    {
+        // Filter tahun memakai submit form (bukan AJAX) agar kartu ringkasan
+        // dan saran nomor agenda ikut dirender ulang untuk tahun terpilih.
+        $this->actingAs($this->manager())
+            ->get('/surat-masuk')
+            ->assertOk()
+            ->assertSee('name="tahun"', escape: false)
+            ->assertSee('data-table-filter', escape: false)
+            ->assertSee('data-table-form', escape: false)
+            ->assertSee('type="submit"', escape: false);
     }
 }
