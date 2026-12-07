@@ -98,12 +98,16 @@ class JadwalKegiatanRequest extends FormRequest
      */
     protected function failedValidation(Validator $validator): void
     {
-        $jadwal = $this->route('jadwal');
+        // Hanya permintaan dari halaman web (memiliki sesi) yang membuka ulang
+        // modal; permintaan API Android langsung menerima respons 422 JSON.
+        if ($this->hasSession()) {
+            $jadwal = $this->route('jadwal');
 
-        session()->flash('open_form', $jadwal ? 'edit' : 'create');
+            session()->flash('open_form', $jadwal ? 'edit' : 'create');
 
-        if ($jadwal) {
-            session()->flash('open_form_id', $jadwal->id);
+            if ($jadwal) {
+                session()->flash('open_form_id', $jadwal->id);
+            }
         }
 
         parent::failedValidation($validator);

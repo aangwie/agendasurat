@@ -745,6 +745,7 @@ Karena itu device ID diberi akhiran lingkungan secara otomatis:
 - Untuk verifikasi tampilan, gunakan instance model di memori atau request HTTP biasa
   (tanpa menulis ke database).
 
+
 ## Rencana modul berikutnya
 
 1. Surat masuk (registrasi, disposisi, arsip)
@@ -752,4 +753,42 @@ Karena itu device ID diberi akhiran lingkungan secara otomatis:
 3. Surat tugas (penerbitan, dasar penugasan, rekap per pegawai)
 4. Agenda kegiatan dan klasifikasi arsip
 5. Laporan, manajemen pengguna, dan pengaturan instansi
+
+## Aplikasi Android (Flutter)
+
+Folder `mobile-app/` berisi aplikasi Android (Flutter + **Material 3**) yang membaca data
+langsung dari API server ini, dengan aksen warna yang sama (rose-600, zinc, navy, amber).
+
+### API untuk aplikasi mobile
+
+- Prefix: `/api/v1` — lihat `routes/api.php`.
+- Autentikasi: **Bearer token** (tabel `api_tokens`, disimpan sebagai hash SHA-256, berlaku
+  90 hari). Middleware: `App\Http\Middleware\AuthenticateApiToken` (alias `api.token`).
+- Endpoint baca: dashboard, surat masuk/keluar/tugas, SK Kadis, agenda, jadwal kegiatan,
+  klasifikasi, profil instansi, dan pilihan formulir (`/meta`).
+- Endpoint tulis: surat masuk (khusus admin & Subbag Umum) serta agenda.
+- Lampiran surat: `GET /api/v1/surat-masuk/{id}/lampiran` memakai **signed URL** 60 menit,
+  sehingga dapat dibuka di browser ponsel tanpa header Authorization.
+
+### Menyiapkan & menjalankan
+
+```bash
+php artisan migrate          # membuat tabel api_tokens
+php artisan serve --host=0.0.0.0 --port=8000
+
+cd mobile-app
+flutter create . --platforms=android
+flutter pub get
+flutter run
+```
+
+Panduan lengkap (alamat server emulator/perangkat fisik, pemetaan tema, dan pemecahan
+masalah) ada di `mobile-app/README.md`.
+
+### Pengujian API
+
+```bash
+php artisan test tests/Feature/Api
+```
+
 

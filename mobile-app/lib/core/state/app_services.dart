@@ -1,0 +1,57 @@
+import '../api/api_client.dart';
+import '../../models/numbered_letter.dart';
+import '../../repositories/agenda_repository.dart';
+import '../../repositories/auth_repository.dart';
+import '../../repositories/classification_repository.dart';
+import '../../repositories/dashboard_repository.dart';
+import '../../repositories/jadwal_repository.dart';
+import '../../repositories/letter_repository.dart';
+import '../../repositories/profile_repository.dart';
+import 'session_controller.dart';
+
+/// Kumpulan layanan (repository) yang dipakai seluruh layar.
+class AppServices {
+  AppServices({
+    required this.apiClient,
+    required this.session,
+    required this.auth,
+  }) {
+    dashboard = DashboardRepository(apiClient);
+    meta = MetaRepository(apiClient);
+    incoming = IncomingLetterRepository(apiClient);
+    outgoing = NumberedLetterRepository(apiClient, LetterModule.outgoing);
+    task = NumberedLetterRepository(apiClient, LetterModule.task);
+    skKadis = NumberedLetterRepository(apiClient, LetterModule.skKadis);
+    agenda = AgendaRepository(apiClient);
+    jadwal = JadwalRepository(apiClient);
+    classification = ClassificationRepository(apiClient);
+    profile = ProfileRepository(apiClient);
+  }
+
+  final ApiClient apiClient;
+  final SessionController session;
+  final AuthRepository auth;
+
+  late final DashboardRepository dashboard;
+  late final MetaRepository meta;
+  late final IncomingLetterRepository incoming;
+  late final NumberedLetterRepository outgoing;
+  late final NumberedLetterRepository task;
+  late final NumberedLetterRepository skKadis;
+  late final AgendaRepository agenda;
+  late final JadwalRepository jadwal;
+  late final ClassificationRepository classification;
+  late final ProfileRepository profile;
+
+  /// Repository surat bernomor sesuai modul.
+  NumberedLetterRepository numbered(LetterModule module) {
+    switch (module) {
+      case LetterModule.outgoing:
+        return outgoing;
+      case LetterModule.task:
+        return task;
+      case LetterModule.skKadis:
+        return skKadis;
+    }
+  }
+}

@@ -234,12 +234,16 @@ class OutgoingLetterRequest extends FormRequest
      */
     protected function failedValidation(Validator $validator): void
     {
-        $letter = $this->route('outgoingLetter');
+        // Hanya permintaan dari halaman web (memiliki sesi) yang membuka ulang
+        // modal; permintaan API Android langsung menerima respons 422 JSON.
+        if ($this->hasSession()) {
+            $letter = $this->route('outgoingLetter');
 
-        session()->flash('open_form', $letter ? 'edit' : 'create');
+            session()->flash('open_form', $letter ? 'edit' : 'create');
 
-        if ($letter) {
-            session()->flash('open_form_id', $letter->id);
+            if ($letter) {
+                session()->flash('open_form_id', $letter->id);
+            }
         }
 
         parent::failedValidation($validator);

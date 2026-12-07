@@ -236,12 +236,16 @@ class AgendaRequest extends FormRequest
      */
     protected function failedValidation(Validator $validator): void
     {
-        $agenda = $this->route('agenda');
+        // Hanya permintaan dari halaman web (memiliki sesi) yang membuka ulang
+        // modal; permintaan API Android langsung menerima respons 422 JSON.
+        if ($this->hasSession()) {
+            $agenda = $this->route('agenda');
 
-        session()->flash('open_form', $agenda ? 'edit' : 'create');
+            session()->flash('open_form', $agenda ? 'edit' : 'create');
 
-        if ($agenda) {
-            session()->flash('open_form_id', $agenda->id);
+            if ($agenda) {
+                session()->flash('open_form_id', $agenda->id);
+            }
         }
 
         parent::failedValidation($validator);
