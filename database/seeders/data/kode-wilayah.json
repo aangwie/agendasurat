@@ -1,0 +1,1640 @@
+[
+    {
+        "code": "408",
+        "name": "Pemerintah Kabupaten Pacitan",
+        "parent": null,
+        "level": 1,
+        "order": 1
+    },
+    {
+        "code": "A",
+        "name": "Kelompok Sekretariat",
+        "parent": "408",
+        "level": 2,
+        "order": 2
+    },
+    {
+        "code": "408.10",
+        "name": "Sekretariat Daerah Kabupaten Pacitan",
+        "parent": "A",
+        "level": 3,
+        "order": 3
+    },
+    {
+        "code": "408.11",
+        "name": "Asisten Pemerintahan dan Kesejahteraan Rakyat",
+        "parent": "408.10",
+        "level": 4,
+        "order": 4
+    },
+    {
+        "code": "408.12",
+        "name": "Bagian Pemerintahan dan Kerja Sama",
+        "parent": "408.11",
+        "level": 5,
+        "order": 5
+    },
+    {
+        "code": "408.13",
+        "name": "Bagian Hukum",
+        "parent": "408.11",
+        "level": 5,
+        "order": 6
+    },
+    {
+        "code": "408.14",
+        "name": "Bagian Kesejahteraan Rakyat",
+        "parent": "408.11",
+        "level": 5,
+        "order": 7
+    },
+    {
+        "code": "408.15",
+        "name": "Asisten Perekonomian dan Pembangunan",
+        "parent": "408.10",
+        "level": 4,
+        "order": 8
+    },
+    {
+        "code": "408.16",
+        "name": "Bagian Perekonomian",
+        "parent": "408.15",
+        "level": 5,
+        "order": 9
+    },
+    {
+        "code": "408.17",
+        "name": "Bagian Pembangunan",
+        "parent": "408.15",
+        "level": 5,
+        "order": 10
+    },
+    {
+        "code": "408.18",
+        "name": "Bagian Layanan Pengadaan Barang dan Jasa",
+        "parent": "408.15",
+        "level": 5,
+        "order": 11
+    },
+    {
+        "code": "408.20",
+        "name": "Asisten Administrasi Umum",
+        "parent": "408.10",
+        "level": 4,
+        "order": 12
+    },
+    {
+        "code": "408.21",
+        "name": "Bagian Umum",
+        "parent": "408.20",
+        "level": 5,
+        "order": 13
+    },
+    {
+        "code": "408.22",
+        "name": "Bagian Organisasi",
+        "parent": "408.20",
+        "level": 5,
+        "order": 14
+    },
+    {
+        "code": "408.23",
+        "name": "Bagian Hubungan Masyarakat",
+        "parent": "408.20",
+        "level": 5,
+        "order": 15
+    },
+    {
+        "code": "408.25",
+        "name": "Sekretariat Dewan Perwakilan Rakyat Daerah",
+        "parent": "A",
+        "level": 3,
+        "order": 16
+    },
+    {
+        "code": "B",
+        "name": "Kelompok Dinas",
+        "parent": "408",
+        "level": 2,
+        "order": 17
+    },
+    {
+        "code": "408.30",
+        "name": "Dinas Pertanian",
+        "parent": "B",
+        "level": 3,
+        "order": 18
+    },
+    {
+        "code": "408.31",
+        "name": "Dinas Perikanan",
+        "parent": "B",
+        "level": 3,
+        "order": 19
+    },
+    {
+        "code": "408.32",
+        "name": "Dinas Pangan",
+        "parent": "B",
+        "level": 3,
+        "order": 20
+    },
+    {
+        "code": "408.33",
+        "name": "Dinas Koperasi dan Usaha Mikro",
+        "parent": "B",
+        "level": 3,
+        "order": 21
+    },
+    {
+        "code": "408.34",
+        "name": "Dinas Pekerjaan Umum dan Penataan Ruang",
+        "parent": "B",
+        "level": 3,
+        "order": 22
+    },
+    {
+        "code": "408.35",
+        "name": "Dinas Pariwisata, Kepemudaan dan Olahraga",
+        "parent": "B",
+        "level": 3,
+        "order": 23
+    },
+    {
+        "code": "408.36",
+        "name": "Dinas Kesehatan",
+        "parent": "B",
+        "level": 3,
+        "order": 24
+    },
+    {
+        "code": "408.37",
+        "name": "Dinas Pendidikan",
+        "parent": "B",
+        "level": 3,
+        "order": 25
+    },
+    {
+        "code": "408.38",
+        "name": "Dinas Perumahan, Kawasan Permukiman dan Pertanahan",
+        "parent": "B",
+        "level": 3,
+        "order": 26
+    },
+    {
+        "code": "408.39",
+        "name": "Dinas Perhubungan",
+        "parent": "B",
+        "level": 3,
+        "order": 27
+    },
+    {
+        "code": "408.40",
+        "name": "Dinas Sosial",
+        "parent": "B",
+        "level": 3,
+        "order": 28
+    },
+    {
+        "code": "408.41",
+        "name": "Dinas Komunikasi dan Informatika",
+        "parent": "B",
+        "level": 3,
+        "order": 29
+    },
+    {
+        "code": "408.42",
+        "name": "Dinas Kependudukan dan Pencatatan Sipil",
+        "parent": "B",
+        "level": 3,
+        "order": 30
+    },
+    {
+        "code": "408.43",
+        "name": "Dinas Perindustrian dan Perdagangan",
+        "parent": "B",
+        "level": 3,
+        "order": 31
+    },
+    {
+        "code": "408.44",
+        "name": "Dinas Perpustakaan",
+        "parent": "B",
+        "level": 3,
+        "order": 32
+    },
+    {
+        "code": "408.45",
+        "name": "Dinas Lingkungan Hidup",
+        "parent": "B",
+        "level": 3,
+        "order": 33
+    },
+    {
+        "code": "408.46",
+        "name": "Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu",
+        "parent": "B",
+        "level": 3,
+        "order": 34
+    },
+    {
+        "code": "408.47",
+        "name": "Dinas Pengendalian Penduduk, Keluarga Berencana dan Pemberdayaan Perempuan, Perlindungan Anak",
+        "parent": "B",
+        "level": 3,
+        "order": 35
+    },
+    {
+        "code": "408.48",
+        "name": "Dinas Pemberdayaan Masyarakat dan Desa",
+        "parent": "B",
+        "level": 3,
+        "order": 36
+    },
+    {
+        "code": "408.49",
+        "name": "Inspektorat",
+        "parent": "B",
+        "level": 3,
+        "order": 37
+    },
+    {
+        "code": "408.50",
+        "name": "Satuan Polisi Pamong Praja",
+        "parent": "B",
+        "level": 3,
+        "order": 38
+    },
+    {
+        "code": "408.51",
+        "name": "Rumah Sakit Umum Daerah",
+        "parent": "B",
+        "level": 3,
+        "order": 39
+    },
+    {
+        "code": "C",
+        "name": "Kelompok Badan",
+        "parent": "408",
+        "level": 2,
+        "order": 40
+    },
+    {
+        "code": "408.52",
+        "name": "Badan Penelitian dan Pengembangan Daerah",
+        "parent": "C",
+        "level": 3,
+        "order": 41
+    },
+    {
+        "code": "408.53",
+        "name": "Badan Perencanaan Pembangunan Daerah",
+        "parent": "C",
+        "level": 3,
+        "order": 42
+    },
+    {
+        "code": "408.54",
+        "name": "Badan Kepegawaian, Pendidikan dan Pelatihan Daerah",
+        "parent": "C",
+        "level": 3,
+        "order": 43
+    },
+    {
+        "code": "408.55",
+        "name": "Badan Pengelolaan Keuangan dan Aset Daerah",
+        "parent": "C",
+        "level": 3,
+        "order": 44
+    },
+    {
+        "code": "408.56",
+        "name": "Badan Pendapatan Daerah",
+        "parent": "C",
+        "level": 3,
+        "order": 45
+    },
+    {
+        "code": "408.57",
+        "name": "Badan Penanggulangan Bencana Daerah",
+        "parent": "C",
+        "level": 3,
+        "order": 46
+    },
+    {
+        "code": "408.58",
+        "name": "Badan Kesatuan Bangsa dan Politik",
+        "parent": "C",
+        "level": 3,
+        "order": 47
+    },
+    {
+        "code": "D",
+        "name": "Kelompok Kecamatan/Kelurahan/Desa",
+        "parent": "408",
+        "level": 2,
+        "order": 48
+    },
+    {
+        "code": "408.61",
+        "name": "Kecamatan Donorojo",
+        "parent": "D",
+        "level": 3,
+        "order": 49
+    },
+    {
+        "code": "408.61.01",
+        "name": "Desa Belah",
+        "parent": "408.61",
+        "level": 4,
+        "order": 50
+    },
+    {
+        "code": "408.61.02",
+        "name": "Desa Cemeng",
+        "parent": "408.61",
+        "level": 4,
+        "order": 51
+    },
+    {
+        "code": "408.61.03",
+        "name": "Desa Donorojo",
+        "parent": "408.61",
+        "level": 4,
+        "order": 52
+    },
+    {
+        "code": "408.61.04",
+        "name": "Desa Gedompol",
+        "parent": "408.61",
+        "level": 4,
+        "order": 53
+    },
+    {
+        "code": "408.61.05",
+        "name": "Desa Gendaran",
+        "parent": "408.61",
+        "level": 4,
+        "order": 54
+    },
+    {
+        "code": "408.61.06",
+        "name": "Desa Kalak",
+        "parent": "408.61",
+        "level": 4,
+        "order": 55
+    },
+    {
+        "code": "408.61.07",
+        "name": "Desa Klepu",
+        "parent": "408.61",
+        "level": 4,
+        "order": 56
+    },
+    {
+        "code": "408.61.08",
+        "name": "Desa Sawahan",
+        "parent": "408.61",
+        "level": 4,
+        "order": 57
+    },
+    {
+        "code": "408.61.09",
+        "name": "Desa Sekar",
+        "parent": "408.61",
+        "level": 4,
+        "order": 58
+    },
+    {
+        "code": "408.61.10",
+        "name": "Desa Sendang",
+        "parent": "408.61",
+        "level": 4,
+        "order": 59
+    },
+    {
+        "code": "408.61.11",
+        "name": "Desa Sukodono",
+        "parent": "408.61",
+        "level": 4,
+        "order": 60
+    },
+    {
+        "code": "408.61.12",
+        "name": "Desa Widoro",
+        "parent": "408.61",
+        "level": 4,
+        "order": 61
+    },
+    {
+        "code": "408.62",
+        "name": "Kecamatan Pringkuku",
+        "parent": "D",
+        "level": 3,
+        "order": 62
+    },
+    {
+        "code": "408.62.01",
+        "name": "Desa Candi",
+        "parent": "408.62",
+        "level": 4,
+        "order": 63
+    },
+    {
+        "code": "408.62.02",
+        "name": "Desa Dadapan",
+        "parent": "408.62",
+        "level": 4,
+        "order": 64
+    },
+    {
+        "code": "408.62.03",
+        "name": "Desa Dersono",
+        "parent": "408.62",
+        "level": 4,
+        "order": 65
+    },
+    {
+        "code": "408.62.04",
+        "name": "Desa Glinggangan",
+        "parent": "408.62",
+        "level": 4,
+        "order": 66
+    },
+    {
+        "code": "408.62.05",
+        "name": "Desa Jlubang",
+        "parent": "408.62",
+        "level": 4,
+        "order": 67
+    },
+    {
+        "code": "408.62.06",
+        "name": "Desa Ngadirejan",
+        "parent": "408.62",
+        "level": 4,
+        "order": 68
+    },
+    {
+        "code": "408.62.07",
+        "name": "Desa Pelem",
+        "parent": "408.62",
+        "level": 4,
+        "order": 69
+    },
+    {
+        "code": "408.62.08",
+        "name": "Desa Poko",
+        "parent": "408.62",
+        "level": 4,
+        "order": 70
+    },
+    {
+        "code": "408.62.09",
+        "name": "Desa Pringkuku",
+        "parent": "408.62",
+        "level": 4,
+        "order": 71
+    },
+    {
+        "code": "408.62.10",
+        "name": "Desa Sobo",
+        "parent": "408.62",
+        "level": 4,
+        "order": 72
+    },
+    {
+        "code": "408.62.11",
+        "name": "Desa Sugihwaras",
+        "parent": "408.62",
+        "level": 4,
+        "order": 73
+    },
+    {
+        "code": "408.62.12",
+        "name": "Desa Tamanasri",
+        "parent": "408.62",
+        "level": 4,
+        "order": 74
+    },
+    {
+        "code": "408.62.13",
+        "name": "Desa Watu Karung",
+        "parent": "408.62",
+        "level": 4,
+        "order": 75
+    },
+    {
+        "code": "408.63",
+        "name": "Kecamatan Punung",
+        "parent": "D",
+        "level": 3,
+        "order": 76
+    },
+    {
+        "code": "408.63.01",
+        "name": "Desa Bomo",
+        "parent": "408.63",
+        "level": 4,
+        "order": 77
+    },
+    {
+        "code": "408.63.02",
+        "name": "Desa Gondosari",
+        "parent": "408.63",
+        "level": 4,
+        "order": 78
+    },
+    {
+        "code": "408.63.03",
+        "name": "Desa Kebonsari",
+        "parent": "408.63",
+        "level": 4,
+        "order": 79
+    },
+    {
+        "code": "408.63.04",
+        "name": "Desa Kendal",
+        "parent": "408.63",
+        "level": 4,
+        "order": 80
+    },
+    {
+        "code": "408.63.05",
+        "name": "Desa Mantren",
+        "parent": "408.63",
+        "level": 4,
+        "order": 81
+    },
+    {
+        "code": "408.63.06",
+        "name": "Desa Mendolo Kidul",
+        "parent": "408.63",
+        "level": 4,
+        "order": 82
+    },
+    {
+        "code": "408.63.07",
+        "name": "Desa Mendolo Lor",
+        "parent": "408.63",
+        "level": 4,
+        "order": 83
+    },
+    {
+        "code": "408.63.08",
+        "name": "Desa Piton",
+        "parent": "408.63",
+        "level": 4,
+        "order": 84
+    },
+    {
+        "code": "408.63.09",
+        "name": "Desa Ploso",
+        "parent": "408.63",
+        "level": 4,
+        "order": 85
+    },
+    {
+        "code": "408.63.10",
+        "name": "Desa Punung",
+        "parent": "408.63",
+        "level": 4,
+        "order": 86
+    },
+    {
+        "code": "408.63.11",
+        "name": "Desa Sooka",
+        "parent": "408.63",
+        "level": 4,
+        "order": 87
+    },
+    {
+        "code": "408.63.12",
+        "name": "Desa Tinatar",
+        "parent": "408.63",
+        "level": 4,
+        "order": 88
+    },
+    {
+        "code": "408.63.13",
+        "name": "Desa Wareng",
+        "parent": "408.63",
+        "level": 4,
+        "order": 89
+    },
+    {
+        "code": "408.64",
+        "name": "Kecamatan Pacitan",
+        "parent": "D",
+        "level": 3,
+        "order": 90
+    },
+    {
+        "code": "408.64.01",
+        "name": "Kelurahan Baleharjo",
+        "parent": "408.64",
+        "level": 4,
+        "order": 91
+    },
+    {
+        "code": "408.64.02",
+        "name": "Kelurahan Pacitan",
+        "parent": "408.64",
+        "level": 4,
+        "order": 92
+    },
+    {
+        "code": "408.64.03",
+        "name": "Kelurahan Pucang Sewu",
+        "parent": "408.64",
+        "level": 4,
+        "order": 93
+    },
+    {
+        "code": "408.64.04",
+        "name": "Kelurahan Ploso",
+        "parent": "408.64",
+        "level": 4,
+        "order": 94
+    },
+    {
+        "code": "408.64.05",
+        "name": "Kelurahan Sidoharjo",
+        "parent": "408.64",
+        "level": 4,
+        "order": 95
+    },
+    {
+        "code": "408.64.06",
+        "name": "Desa Arjowinangun",
+        "parent": "408.64",
+        "level": 4,
+        "order": 96
+    },
+    {
+        "code": "408.64.07",
+        "name": "Desa Bangunsari",
+        "parent": "408.64",
+        "level": 4,
+        "order": 97
+    },
+    {
+        "code": "408.64.08",
+        "name": "Desa Banjarsari",
+        "parent": "408.64",
+        "level": 4,
+        "order": 98
+    },
+    {
+        "code": "408.64.09",
+        "name": "Desa Bolosingo",
+        "parent": "408.64",
+        "level": 4,
+        "order": 99
+    },
+    {
+        "code": "408.64.10",
+        "name": "Desa Kayen",
+        "parent": "408.64",
+        "level": 4,
+        "order": 100
+    },
+    {
+        "code": "408.64.11",
+        "name": "Desa Kembang",
+        "parent": "408.64",
+        "level": 4,
+        "order": 101
+    },
+    {
+        "code": "408.64.12",
+        "name": "Desa Menadi",
+        "parent": "408.64",
+        "level": 4,
+        "order": 102
+    },
+    {
+        "code": "408.64.13",
+        "name": "Desa Mentoro",
+        "parent": "408.64",
+        "level": 4,
+        "order": 103
+    },
+    {
+        "code": "408.64.14",
+        "name": "Desa Nanggungan",
+        "parent": "408.64",
+        "level": 4,
+        "order": 104
+    },
+    {
+        "code": "408.64.15",
+        "name": "Desa Ponggok",
+        "parent": "408.64",
+        "level": 4,
+        "order": 105
+    },
+    {
+        "code": "408.64.16",
+        "name": "Desa Purworejo",
+        "parent": "408.64",
+        "level": 4,
+        "order": 106
+    },
+    {
+        "code": "408.64.17",
+        "name": "Desa Sambong",
+        "parent": "408.64",
+        "level": 4,
+        "order": 107
+    },
+    {
+        "code": "408.64.18",
+        "name": "Desa Sedeng",
+        "parent": "408.64",
+        "level": 4,
+        "order": 108
+    },
+    {
+        "code": "408.64.19",
+        "name": "Desa Semanten",
+        "parent": "408.64",
+        "level": 4,
+        "order": 109
+    },
+    {
+        "code": "408.64.20",
+        "name": "Desa Sirnoboyo",
+        "parent": "408.64",
+        "level": 4,
+        "order": 110
+    },
+    {
+        "code": "408.64.21",
+        "name": "Desa Sukoharjo",
+        "parent": "408.64",
+        "level": 4,
+        "order": 111
+    },
+    {
+        "code": "408.64.22",
+        "name": "Desa Sumberharjo",
+        "parent": "408.64",
+        "level": 4,
+        "order": 112
+    },
+    {
+        "code": "408.64.23",
+        "name": "Desa Tambakrejo",
+        "parent": "408.64",
+        "level": 4,
+        "order": 113
+    },
+    {
+        "code": "408.64.24",
+        "name": "Desa Tanjungsari",
+        "parent": "408.64",
+        "level": 4,
+        "order": 114
+    },
+    {
+        "code": "408.64.25",
+        "name": "Desa Widoro",
+        "parent": "408.64",
+        "level": 4,
+        "order": 115
+    },
+    {
+        "code": "408.65",
+        "name": "Kecamatan Kebonagung",
+        "parent": "D",
+        "level": 3,
+        "order": 116
+    },
+    {
+        "code": "408.65.01",
+        "name": "Desa Banjarjo",
+        "parent": "408.65",
+        "level": 4,
+        "order": 117
+    },
+    {
+        "code": "408.65.02",
+        "name": "Desa Gawang",
+        "parent": "408.65",
+        "level": 4,
+        "order": 118
+    },
+    {
+        "code": "408.65.03",
+        "name": "Desa Gembuk",
+        "parent": "408.65",
+        "level": 4,
+        "order": 119
+    },
+    {
+        "code": "408.65.04",
+        "name": "Desa Kalipelus",
+        "parent": "408.65",
+        "level": 4,
+        "order": 120
+    },
+    {
+        "code": "408.65.05",
+        "name": "Desa Karanganyar",
+        "parent": "408.65",
+        "level": 4,
+        "order": 121
+    },
+    {
+        "code": "408.65.06",
+        "name": "Desa Karangnongko",
+        "parent": "408.65",
+        "level": 4,
+        "order": 122
+    },
+    {
+        "code": "408.65.07",
+        "name": "Desa Katipugal",
+        "parent": "408.65",
+        "level": 4,
+        "order": 123
+    },
+    {
+        "code": "408.65.08",
+        "name": "Desa Kebonagung",
+        "parent": "408.65",
+        "level": 4,
+        "order": 124
+    },
+    {
+        "code": "408.65.09",
+        "name": "Desa Ketepung",
+        "parent": "408.65",
+        "level": 4,
+        "order": 125
+    },
+    {
+        "code": "408.65.10",
+        "name": "Desa Ketro",
+        "parent": "408.65",
+        "level": 4,
+        "order": 126
+    },
+    {
+        "code": "408.65.11",
+        "name": "Desa Klesem",
+        "parent": "408.65",
+        "level": 4,
+        "order": 127
+    },
+    {
+        "code": "408.65.12",
+        "name": "Desa Mantren",
+        "parent": "408.65",
+        "level": 4,
+        "order": 128
+    },
+    {
+        "code": "408.65.13",
+        "name": "Desa Plumbungan",
+        "parent": "408.65",
+        "level": 4,
+        "order": 129
+    },
+    {
+        "code": "408.65.14",
+        "name": "Desa Punjung",
+        "parent": "408.65",
+        "level": 4,
+        "order": 130
+    },
+    {
+        "code": "408.65.15",
+        "name": "Desa Purwoasri",
+        "parent": "408.65",
+        "level": 4,
+        "order": 131
+    },
+    {
+        "code": "408.65.16",
+        "name": "Desa Sanggrahan",
+        "parent": "408.65",
+        "level": 4,
+        "order": 132
+    },
+    {
+        "code": "408.65.17",
+        "name": "Desa Sidomulyo",
+        "parent": "408.65",
+        "level": 4,
+        "order": 133
+    },
+    {
+        "code": "408.65.18",
+        "name": "Desa Wonogondo",
+        "parent": "408.65",
+        "level": 4,
+        "order": 134
+    },
+    {
+        "code": "408.65.19",
+        "name": "Desa Worawari",
+        "parent": "408.65",
+        "level": 4,
+        "order": 135
+    },
+    {
+        "code": "408.66",
+        "name": "Kecamatan Arjosari",
+        "parent": "D",
+        "level": 3,
+        "order": 136
+    },
+    {
+        "code": "408.66.01",
+        "name": "Desa Arjosari",
+        "parent": "408.66",
+        "level": 4,
+        "order": 137
+    },
+    {
+        "code": "408.66.02",
+        "name": "Desa Borang",
+        "parent": "408.66",
+        "level": 4,
+        "order": 138
+    },
+    {
+        "code": "408.66.03",
+        "name": "Desa Gayuhan",
+        "parent": "408.66",
+        "level": 4,
+        "order": 139
+    },
+    {
+        "code": "408.66.04",
+        "name": "Desa Gegeran",
+        "parent": "408.66",
+        "level": 4,
+        "order": 140
+    },
+    {
+        "code": "408.66.05",
+        "name": "Desa Gembong",
+        "parent": "408.66",
+        "level": 4,
+        "order": 141
+    },
+    {
+        "code": "408.66.06",
+        "name": "Desa Gunungsari",
+        "parent": "408.66",
+        "level": 4,
+        "order": 142
+    },
+    {
+        "code": "408.66.07",
+        "name": "Desa Jatimalang",
+        "parent": "408.66",
+        "level": 4,
+        "order": 143
+    },
+    {
+        "code": "408.66.08",
+        "name": "Desa Jetis Kidul",
+        "parent": "408.66",
+        "level": 4,
+        "order": 144
+    },
+    {
+        "code": "408.66.09",
+        "name": "Desa Karanggede",
+        "parent": "408.66",
+        "level": 4,
+        "order": 145
+    },
+    {
+        "code": "408.66.10",
+        "name": "Desa Karangrejo",
+        "parent": "408.66",
+        "level": 4,
+        "order": 146
+    },
+    {
+        "code": "408.66.11",
+        "name": "Desa Kedungbendo",
+        "parent": "408.66",
+        "level": 4,
+        "order": 147
+    },
+    {
+        "code": "408.66.12",
+        "name": "Desa Mangunharjo",
+        "parent": "408.66",
+        "level": 4,
+        "order": 148
+    },
+    {
+        "code": "408.66.13",
+        "name": "Desa Mlati",
+        "parent": "408.66",
+        "level": 4,
+        "order": 149
+    },
+    {
+        "code": "408.66.14",
+        "name": "Desa Pagutan",
+        "parent": "408.66",
+        "level": 4,
+        "order": 150
+    },
+    {
+        "code": "408.66.15",
+        "name": "Desa Sedayu",
+        "parent": "408.66",
+        "level": 4,
+        "order": 151
+    },
+    {
+        "code": "408.66.16",
+        "name": "Desa Temon",
+        "parent": "408.66",
+        "level": 4,
+        "order": 152
+    },
+    {
+        "code": "408.66.17",
+        "name": "Desa Tremas",
+        "parent": "408.66",
+        "level": 4,
+        "order": 153
+    },
+    {
+        "code": "408.67",
+        "name": "Kecamatan Nawangan",
+        "parent": "D",
+        "level": 3,
+        "order": 154
+    },
+    {
+        "code": "408.67.01",
+        "name": "Desa Gondang",
+        "parent": "408.67",
+        "level": 4,
+        "order": 155
+    },
+    {
+        "code": "408.67.02",
+        "name": "Desa Jetis Lor",
+        "parent": "408.67",
+        "level": 4,
+        "order": 156
+    },
+    {
+        "code": "408.67.03",
+        "name": "Desa Mujing",
+        "parent": "408.67",
+        "level": 4,
+        "order": 157
+    },
+    {
+        "code": "408.67.04",
+        "name": "Desa Nawangan",
+        "parent": "408.67",
+        "level": 4,
+        "order": 158
+    },
+    {
+        "code": "408.67.05",
+        "name": "Desa Ngromo",
+        "parent": "408.67",
+        "level": 4,
+        "order": 159
+    },
+    {
+        "code": "408.67.06",
+        "name": "Desa Pakis Baru",
+        "parent": "408.67",
+        "level": 4,
+        "order": 160
+    },
+    {
+        "code": "408.67.07",
+        "name": "Desa Penggung",
+        "parent": "408.67",
+        "level": 4,
+        "order": 161
+    },
+    {
+        "code": "408.67.08",
+        "name": "Desa Sempu",
+        "parent": "408.67",
+        "level": 4,
+        "order": 162
+    },
+    {
+        "code": "408.67.09",
+        "name": "Desa Tokawi",
+        "parent": "408.67",
+        "level": 4,
+        "order": 163
+    },
+    {
+        "code": "408.68",
+        "name": "Kecamatan Bandar",
+        "parent": "D",
+        "level": 3,
+        "order": 164
+    },
+    {
+        "code": "408.68.01",
+        "name": "Desa Bandar",
+        "parent": "408.68",
+        "level": 4,
+        "order": 165
+    },
+    {
+        "code": "408.68.02",
+        "name": "Desa Bangunsari",
+        "parent": "408.68",
+        "level": 4,
+        "order": 166
+    },
+    {
+        "code": "408.68.03",
+        "name": "Desa Jeruk",
+        "parent": "408.68",
+        "level": 4,
+        "order": 167
+    },
+    {
+        "code": "408.68.04",
+        "name": "Desa Kledung",
+        "parent": "408.68",
+        "level": 4,
+        "order": 168
+    },
+    {
+        "code": "408.68.05",
+        "name": "Desa Ngunut",
+        "parent": "408.68",
+        "level": 4,
+        "order": 169
+    },
+    {
+        "code": "408.68.06",
+        "name": "Desa Petungsinarang",
+        "parent": "408.68",
+        "level": 4,
+        "order": 170
+    },
+    {
+        "code": "408.68.07",
+        "name": "Desa Tumpuk",
+        "parent": "408.68",
+        "level": 4,
+        "order": 171
+    },
+    {
+        "code": "408.68.08",
+        "name": "Desa Watupatok",
+        "parent": "408.68",
+        "level": 4,
+        "order": 172
+    },
+    {
+        "code": "408.69",
+        "name": "Kecamatan Tegalombo",
+        "parent": "D",
+        "level": 3,
+        "order": 173
+    },
+    {
+        "code": "408.69.01",
+        "name": "Desa Gedangan",
+        "parent": "408.69",
+        "level": 4,
+        "order": 174
+    },
+    {
+        "code": "408.69.02",
+        "name": "Desa Gemaharjo",
+        "parent": "408.69",
+        "level": 4,
+        "order": 175
+    },
+    {
+        "code": "408.69.03",
+        "name": "Desa Kasihan",
+        "parent": "408.69",
+        "level": 4,
+        "order": 176
+    },
+    {
+        "code": "408.69.04",
+        "name": "Desa Kebondalem",
+        "parent": "408.69",
+        "level": 4,
+        "order": 177
+    },
+    {
+        "code": "408.69.05",
+        "name": "Desa Kemuning",
+        "parent": "408.69",
+        "level": 4,
+        "order": 178
+    },
+    {
+        "code": "408.69.06",
+        "name": "Desa Ngreco",
+        "parent": "408.69",
+        "level": 4,
+        "order": 179
+    },
+    {
+        "code": "408.69.07",
+        "name": "Desa Ploso",
+        "parent": "408.69",
+        "level": 4,
+        "order": 180
+    },
+    {
+        "code": "408.69.08",
+        "name": "Desa Pucangombo",
+        "parent": "408.69",
+        "level": 4,
+        "order": 181
+    },
+    {
+        "code": "408.69.09",
+        "name": "Desa Tahunan",
+        "parent": "408.69",
+        "level": 4,
+        "order": 182
+    },
+    {
+        "code": "408.69.10",
+        "name": "Desa Tahunan Baru",
+        "parent": "408.69",
+        "level": 4,
+        "order": 183
+    },
+    {
+        "code": "408.69.11",
+        "name": "Desa Tegalombo",
+        "parent": "408.69",
+        "level": 4,
+        "order": 184
+    },
+    {
+        "code": "408.70",
+        "name": "Kecamatan Tulakan",
+        "parent": "D",
+        "level": 3,
+        "order": 185
+    },
+    {
+        "code": "408.70.01",
+        "name": "Desa Bubakan",
+        "parent": "408.70",
+        "level": 4,
+        "order": 186
+    },
+    {
+        "code": "408.70.02",
+        "name": "Desa Bungur",
+        "parent": "408.70",
+        "level": 4,
+        "order": 187
+    },
+    {
+        "code": "408.70.03",
+        "name": "Desa Gasang",
+        "parent": "408.70",
+        "level": 4,
+        "order": 188
+    },
+    {
+        "code": "408.70.04",
+        "name": "Desa Jatigunung",
+        "parent": "408.70",
+        "level": 4,
+        "order": 189
+    },
+    {
+        "code": "408.70.05",
+        "name": "Desa Jetak",
+        "parent": "408.70",
+        "level": 4,
+        "order": 190
+    },
+    {
+        "code": "408.70.06",
+        "name": "Desa Kaukuning",
+        "parent": "408.70",
+        "level": 4,
+        "order": 191
+    },
+    {
+        "code": "408.70.07",
+        "name": "Desa Ketro",
+        "parent": "408.70",
+        "level": 4,
+        "order": 192
+    },
+    {
+        "code": "408.70.08",
+        "name": "Desa Kluwih",
+        "parent": "408.70",
+        "level": 4,
+        "order": 193
+    },
+    {
+        "code": "408.70.09",
+        "name": "Desa Losari",
+        "parent": "408.70",
+        "level": 4,
+        "order": 194
+    },
+    {
+        "code": "408.70.10",
+        "name": "Desa Ngile",
+        "parent": "408.70",
+        "level": 4,
+        "order": 195
+    },
+    {
+        "code": "408.70.11",
+        "name": "Desa Nglaran",
+        "parent": "408.70",
+        "level": 4,
+        "order": 196
+    },
+    {
+        "code": "408.70.12",
+        "name": "Desa Ngumbul",
+        "parent": "408.70",
+        "level": 4,
+        "order": 197
+    },
+    {
+        "code": "408.70.13",
+        "name": "Desa Padi",
+        "parent": "408.70",
+        "level": 4,
+        "order": 198
+    },
+    {
+        "code": "408.70.14",
+        "name": "Desa Tulakan",
+        "parent": "408.70",
+        "level": 4,
+        "order": 199
+    },
+    {
+        "code": "408.70.15",
+        "name": "Desa Wonoanti",
+        "parent": "408.70",
+        "level": 4,
+        "order": 200
+    },
+    {
+        "code": "408.70.16",
+        "name": "Desa Wonosidi",
+        "parent": "408.70",
+        "level": 4,
+        "order": 201
+    },
+    {
+        "code": "408.71",
+        "name": "Kecamatan Ngadirojo",
+        "parent": "D",
+        "level": 3,
+        "order": 202
+    },
+    {
+        "code": "408.71.01",
+        "name": "Desa Bodag",
+        "parent": "408.71",
+        "level": 4,
+        "order": 203
+    },
+    {
+        "code": "408.71.02",
+        "name": "Desa Bogoharjo",
+        "parent": "408.71",
+        "level": 4,
+        "order": 204
+    },
+    {
+        "code": "408.71.03",
+        "name": "Desa Cangkring",
+        "parent": "408.71",
+        "level": 4,
+        "order": 205
+    },
+    {
+        "code": "408.71.04",
+        "name": "Desa Cokrokembang",
+        "parent": "408.71",
+        "level": 4,
+        "order": 206
+    },
+    {
+        "code": "408.71.05",
+        "name": "Desa Hadiluwih",
+        "parent": "408.71",
+        "level": 4,
+        "order": 207
+    },
+    {
+        "code": "408.71.06",
+        "name": "Desa Hadiwarno",
+        "parent": "408.71",
+        "level": 4,
+        "order": 208
+    },
+    {
+        "code": "408.71.07",
+        "name": "Desa Ngadirojo",
+        "parent": "408.71",
+        "level": 4,
+        "order": 209
+    },
+    {
+        "code": "408.71.08",
+        "name": "Desa Nogosari",
+        "parent": "408.71",
+        "level": 4,
+        "order": 210
+    },
+    {
+        "code": "408.71.09",
+        "name": "Desa Pagerejo",
+        "parent": "408.71",
+        "level": 4,
+        "order": 211
+    },
+    {
+        "code": "408.71.10",
+        "name": "Desa Sidomulyo",
+        "parent": "408.71",
+        "level": 4,
+        "order": 212
+    },
+    {
+        "code": "408.71.11",
+        "name": "Desa Tanjung Lor",
+        "parent": "408.71",
+        "level": 4,
+        "order": 213
+    },
+    {
+        "code": "408.71.12",
+        "name": "Desa Tanjungpuro",
+        "parent": "408.71",
+        "level": 4,
+        "order": 214
+    },
+    {
+        "code": "408.71.13",
+        "name": "Desa Wiyoro",
+        "parent": "408.71",
+        "level": 4,
+        "order": 215
+    },
+    {
+        "code": "408.71.14",
+        "name": "Desa Wonoasri",
+        "parent": "408.71",
+        "level": 4,
+        "order": 216
+    },
+    {
+        "code": "408.71.15",
+        "name": "Desa Wonodadi Kulon",
+        "parent": "408.71",
+        "level": 4,
+        "order": 217
+    },
+    {
+        "code": "408.71.16",
+        "name": "Desa Wonodadi Wetan",
+        "parent": "408.71",
+        "level": 4,
+        "order": 218
+    },
+    {
+        "code": "408.71.17",
+        "name": "Desa Wonokarto",
+        "parent": "408.71",
+        "level": 4,
+        "order": 219
+    },
+    {
+        "code": "408.71.18",
+        "name": "Desa Wonosobo",
+        "parent": "408.71",
+        "level": 4,
+        "order": 220
+    },
+    {
+        "code": "408.72",
+        "name": "Kecamatan Sudimoro",
+        "parent": "D",
+        "level": 3,
+        "order": 221
+    },
+    {
+        "code": "408.72.01",
+        "name": "Desa Gunungrejo",
+        "parent": "408.72",
+        "level": 4,
+        "order": 222
+    },
+    {
+        "code": "408.72.02",
+        "name": "Desa Karangmulyo",
+        "parent": "408.72",
+        "level": 4,
+        "order": 223
+    },
+    {
+        "code": "408.72.03",
+        "name": "Desa Ketanggung",
+        "parent": "408.72",
+        "level": 4,
+        "order": 224
+    },
+    {
+        "code": "408.72.04",
+        "name": "Desa Klepu",
+        "parent": "408.72",
+        "level": 4,
+        "order": 225
+    },
+    {
+        "code": "408.72.05",
+        "name": "Desa Pager Kidul",
+        "parent": "408.72",
+        "level": 4,
+        "order": 226
+    },
+    {
+        "code": "408.72.06",
+        "name": "Desa Pager Lor",
+        "parent": "408.72",
+        "level": 4,
+        "order": 227
+    },
+    {
+        "code": "408.72.07",
+        "name": "Desa Sembowo",
+        "parent": "408.72",
+        "level": 4,
+        "order": 228
+    },
+    {
+        "code": "408.72.08",
+        "name": "Desa Sudimoro",
+        "parent": "408.72",
+        "level": 4,
+        "order": 229
+    },
+    {
+        "code": "408.72.09",
+        "name": "Desa Sukorejo",
+        "parent": "408.72",
+        "level": 4,
+        "order": 230
+    },
+    {
+        "code": "408.72.10",
+        "name": "Desa Sumberejo",
+        "parent": "408.72",
+        "level": 4,
+        "order": 231
+    },
+    {
+        "code": "E",
+        "name": "Kelompok Organisasi Lembaga Lain",
+        "parent": "408",
+        "level": 2,
+        "order": 232
+    },
+    {
+        "code": "408.81",
+        "name": "Perusahaan Daerah Air Minum",
+        "parent": "E",
+        "level": 3,
+        "order": 233
+    },
+    {
+        "code": "408.82",
+        "name": "Perusahaan Daerah Aneka Usaha",
+        "parent": "E",
+        "level": 3,
+        "order": 234
+    }
+]

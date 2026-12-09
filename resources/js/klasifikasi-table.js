@@ -5,7 +5,9 @@
  * server; server mengembalikan partial tabel sehingga tidak ada duplikasi markup.
  */
 export function initClassificationTable() {
-    const root = document.querySelector('[data-datatable]');
+    // Hanya menangani tabel Klasifikasi (tab scope); tabel generik memakai
+    // `data-datatable="server"` dan ditangani oleh datatable.js.
+    const root = document.querySelector('[data-datatable]:not([data-datatable="server"])');
 
     if (!root) {
         return;

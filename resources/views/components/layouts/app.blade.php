@@ -20,6 +20,7 @@
                 ['title' => 'Agenda', 'icon' => 'calendar', 'route' => 'agenda.index'],
                 ['title' => 'Jadwal Kegiatan', 'icon' => 'bell', 'route' => 'jadwal-kegiatan.index'],
                 ['title' => 'Klasifikasi', 'icon' => 'folder', 'route' => 'klasifikasi.index'],
+                ['title' => 'Kode Wilayah', 'icon' => 'map-pin', 'route' => 'kode-wilayah.index'],
                 ['title' => 'Laporan', 'icon' => 'chart-bar', 'route' => 'laporan.index'],
             ],
         ],

@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncomingLetterController;
 use App\Http\Controllers\InstitutionProfileController;
 use App\Http\Controllers\JadwalKegiatanController;
+use App\Http\Controllers\KodeWilayahController;
 use App\Http\Controllers\LetterClassificationController;
 use App\Http\Controllers\OutgoingLetterController;
 use App\Http\Controllers\PegawaiController;
@@ -152,6 +153,7 @@ Route::middleware('auth')->group(function () {
     Route::put('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'update'])->name('jadwal-kegiatan.update');
     Route::delete('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'destroy'])->name('jadwal-kegiatan.destroy');
     Route::get('klasifikasi', [LetterClassificationController::class, 'index'])->name('klasifikasi.index');
+    Route::get('kode-wilayah', [KodeWilayahController::class, 'index'])->name('kode-wilayah.index');
 
     Route::view('laporan', 'modules.placeholder', [
         'title' => 'Laporan',

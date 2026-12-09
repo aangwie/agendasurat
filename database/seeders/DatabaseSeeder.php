@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
         );
 
         $this->call(LetterClassificationSeeder::class);
+        $this->call(KodeWilayahSeeder::class);
         $this->call(BidangUserSeeder::class);
     }
 }
