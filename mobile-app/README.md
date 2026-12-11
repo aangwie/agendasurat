@@ -28,6 +28,14 @@ layar untuk menyegarkan.
 
 Semua daftar mendukung **tarik-untuk-menyegarkan** dan **muat bertahap** (infinite scroll).
 
+> **Catatan paritas dengan web:** seluruh modul operasional (dashboard, surat masuk,
+> surat keluar, surat tugas, SK Kadis, agenda, jadwal kegiatan, klasifikasi, kode
+> wilayah, profil, pegawai, pengguna, profil instansi) tersedia di Android. Modul
+> khusus administrasi server yang tidak ditampilkan di Android adalah **WhatsApp
+> Gateway** dan **Pengaturan** (backup/import/log), karena keduanya mengelola server
+> dan sebaiknya dijalankan dari web. Menu **Laporan** di web masih berupa halaman
+> placeholder, sehingga belum dibuat di Android.
+
 ## Struktur folder
 
 ```
@@ -89,22 +97,39 @@ flutter run
 
 ### Alamat server
 
-Alamat bawaan: `http://10.0.2.2:8000` (khusus **emulator Android**, menunjuk ke komputer host).
+Alamat bawaan: **`https://agendasurat.mufind.net`** (server hosting produksi).
 Alamat dapat diubah langsung pada kolom **Alamat server** di halaman masuk, atau saat build:
 
 ```bash
-# Perangkat fisik (ganti dengan IP LAN komputer server)
+# Emulator Android (10.0.2.2 = komputer host)
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+
+# Perangkat fisik di jaringan lokal
 flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000
 
 # Server produksi
-flutter build apk --release --dart-define=API_BASE_URL=https://agenda.domain.go.id
+flutter build apk --release --dart-define=API_BASE_URL=https://agendasurat.mufind.net
 ```
 
-APK hasil build tersimpan di `build/app/outputs/flutter-apk/`. Untuk memangkas ukuran,
-gunakan APK per arsitektur:
+APK hasil build tersimpan di `build/app/outputs/flutter-apk/`. Untuk memangkas ukuran
+dan memisahkan per arsitektur, jalankan skrip berikut dari folder `mobile-app`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tool/build_release.ps1
+```
+
+Skrip tersebut membangun tiga APK sekaligus dan menyalinnya ke folder `releases/`:
+
+| Berkas | Arsitektur | Peruntukan |
+| --- | --- | --- |
+| `agenda-surat-1.0.1-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
+| `agenda-surat-1.0.1-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
+| `agenda-surat-1.0.1-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
+
+Perintah manual yang setara:
 
 ```bash
-flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=https://agenda.domain.go.id
+flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=https://agendasurat.mufind.net
 ```
 
 > Build Android memerlukan **JDK 17 atau 21**. Bila Gradle melaporkan

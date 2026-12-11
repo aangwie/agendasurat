@@ -62,10 +62,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       await AppScope.of(context).session.login(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-        serverUrl: _serverController.text.trim(),
-      );
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+            serverUrl: _serverController.text.trim(),
+          );
       // Root widget otomatis menampilkan HomeShell setelah status berubah.
     } on ApiException catch (error) {
       if (!mounted) {
@@ -279,9 +279,9 @@ class _LoginScreenState extends State<LoginScreen> {
       autocorrect: false,
       decoration: const InputDecoration(
         labelText: 'Alamat server',
-        hintText: 'http://10.0.2.2:8000',
+        hintText: 'https://agendasurat.mufind.net',
         prefixIcon: Icon(Icons.dns_outlined, size: 19),
-        helperText: 'Emulator: 10.0.2.2 • Perangkat: IP LAN server',
+        helperText: 'Produksi: agendasurat.mufind.net • Lokal: 10.0.2.2:8000',
         helperMaxLines: 2,
       ),
       validator: (value) {
