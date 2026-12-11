@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
 import '../../models/numbered_letter.dart';
-import '../agenda/agenda_screen.dart';
 import '../classification/classification_screen.dart';
+import '../kode_wilayah/kode_wilayah_screen.dart';
 import 'incoming_letters_screen.dart';
 import 'numbered_letters_screen.dart';
 
@@ -44,6 +44,12 @@ class LettersHubScreen extends StatelessWidget {
         description: 'Kode arsip Permendagri',
         icon: Icons.folder_copy_outlined,
         accent: AppColors.sky600,
+      ),
+      const _ModuleEntry(
+        title: 'Kode Wilayah',
+        description: 'Kode wilayah kearsipan',
+        icon: Icons.map_outlined,
+        accent: AppColors.emerald600,
       ),
     ];
 
@@ -111,6 +117,7 @@ class LettersHubScreen extends StatelessWidget {
         const NumberedLettersScreen(module: LetterModule.outgoing),
       'Surat Tugas' => const NumberedLettersScreen(module: LetterModule.task),
       'SK Kadis' => const NumberedLettersScreen(module: LetterModule.skKadis),
+      'Kode Wilayah' => const KodeWilayahScreen(),
       _ => const ClassificationScreen(),
     };
 

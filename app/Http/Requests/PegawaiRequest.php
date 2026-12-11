@@ -100,10 +100,13 @@ class PegawaiRequest extends FormRequest
     {
         $pegawai = $this->route('pegawai');
 
-        session()->flash('open_form', $pegawai ? 'edit' : 'create');
+        // Permintaan API Android tidak memiliki sesi; cukup kirim 422 JSON.
+        if ($this->hasSession()) {
+            session()->flash('open_form', $pegawai ? 'edit' : 'create');
 
-        if ($pegawai) {
-            session()->flash('open_form_id', $pegawai->id);
+            if ($pegawai) {
+                session()->flash('open_form_id', $pegawai->id);
+            }
         }
 
         parent::failedValidation($validator);

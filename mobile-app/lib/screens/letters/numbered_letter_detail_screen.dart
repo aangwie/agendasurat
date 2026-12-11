@@ -8,6 +8,7 @@ import '../../core/widgets/info_row.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../models/numbered_letter.dart';
+import 'numbered_letter_form_screen.dart';
 
 /// Rincian arsip surat bernomor.
 class NumberedLetterDetailScreen extends StatefulWidget {
@@ -69,12 +70,88 @@ class _NumberedLetterDetailScreenState
     }
   }
 
+  Future<void> _edit() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => NumberedLetterFormScreen(
+          module: widget.module,
+          letter: _letter,
+        ),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus surat?'),
+        content: Text(
+          'Surat "${_letter.subject}" akan dihapus dari arsip '
+          '${widget.module.title}.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    try {
+      final message =
+          await AppScope.of(context).numbered(widget.module).remove(_letter.id);
+      navigator.pop(true);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.module.title)),
+      appBar: AppBar(
+        title: Text(widget.module.title),
+        actions: <Widget>[
+          if (_letter.canManage)
+            PopupMenuButton<String>(
+              tooltip: 'Aksi surat',
+              onSelected: (value) {
+                if (value == 'edit') {
+                  _edit();
+                } else if (value == 'delete') {
+                  _confirmDelete();
+                }
+              },
+              itemBuilder: (context) => const <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(value: 'edit', child: Text('Ubah surat')),
+                PopupMenuItem<String>(
+                  value: 'delete',
+                  child: Text('Hapus surat'),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
@@ -139,9 +216,13 @@ class _NumberedLetterDetailScreenState
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Arsip ${widget.module.title} bersifat baca saja di '
-                        'aplikasi ini. Pencatatan dan perubahan dilakukan '
-                        'melalui aplikasi web.',
+                        _letter.canManage
+                            ? 'Anda dapat mengubah kode depan, perihal, dan '
+                                'tanggal surat melalui menu aksi di kanan atas. '
+                                'Nomor urut arsip tidak berubah.'
+                            : 'Anda hanya dapat melihat surat ini. Perubahan '
+                                'dilakukan oleh administrator atau pembuat '
+                                'surat melalui aplikasi web.',
                         style: theme.textTheme.bodySmall,
                       ),
                     ),

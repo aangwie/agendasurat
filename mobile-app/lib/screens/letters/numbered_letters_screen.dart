@@ -7,6 +7,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/info_row.dart';
 import '../../models/numbered_letter.dart';
 import 'numbered_letter_detail_screen.dart';
+import 'numbered_letter_form_screen.dart';
 import 'widgets/numbered_letter_tile.dart';
 
 /// Daftar arsip surat bernomor (surat keluar / tugas / SK Kadis).
@@ -32,6 +33,7 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
   bool _hasMore = false;
   int _total = 0;
   int _totalThisYear = 0;
+  bool _canManage = false;
   Timer? _debounce;
 
   @override
@@ -41,6 +43,7 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _load(reset: true);
+        _loadMeta();
       }
     });
   }
@@ -127,15 +130,44 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
     await _load(reset: false);
   }
 
+  Future<void> _loadMeta() async {
+    try {
+      final meta = await AppScope.of(context).numbered(widget.module).meta();
+      if (!mounted) {
+        return;
+      }
+      setState(() => _canManage = meta.canManage);
+    } catch (_) {
+      // Abaikan: tombol tambah cukup disembunyikan bila opsi gagal dimuat.
+    }
+  }
+
+  Future<void> _create() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => NumberedLetterFormScreen(module: widget.module),
+      ),
+    );
+
+    if (created == true) {
+      await _load(reset: true);
+      _loadMeta();
+    }
+  }
+
   Future<void> _openDetail(NumberedLetter letter) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) => NumberedLetterDetailScreen(
           module: widget.module,
           letter: letter,
         ),
       ),
     );
+
+    if (changed == true) {
+      await _load(reset: true);
+    }
   }
 
   @override
@@ -185,6 +217,13 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
           ],
         ),
       ),
+      floatingActionButton: _canManage
+          ? FloatingActionButton.extended(
+              onPressed: _create,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Tambah'),
+            )
+          : null,
     );
   }
 

@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
-import '../../models/auth_result.dart';
 import '../../models/institution.dart';
 import '../../models/user.dart';
 import '../../repositories/auth_repository.dart';

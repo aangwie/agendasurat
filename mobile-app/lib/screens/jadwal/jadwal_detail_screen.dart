@@ -9,6 +9,7 @@ import '../../core/widgets/info_row.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_badge.dart';
 import '../../models/jadwal.dart';
+import 'jadwal_form_screen.dart';
 
 /// Rincian jadwal kegiatan beserta pegawai peserta.
 class JadwalDetailScreen extends StatefulWidget {
@@ -59,12 +60,80 @@ class _JadwalDetailScreenState extends State<JadwalDetailScreen> {
     }
   }
 
+  Future<void> _edit() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => JadwalFormScreen(jadwal: _jadwal),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus jadwal?'),
+        content: Text(
+          'Jadwal "${_jadwal.acara}" akan dihapus beserta rencana '
+          'notifikasinya.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    try {
+      final message = await AppScope.of(context).jadwal.remove(_jadwal.id);
+      navigator.pop(true);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Jadwal')),
+      appBar: AppBar(
+        title: const Text('Detail Jadwal'),
+        actions: <Widget>[
+          PopupMenuButton<String>(
+            tooltip: 'Aksi jadwal',
+            onSelected: (value) {
+              if (value == 'edit') {
+                _edit();
+              } else if (value == 'delete') {
+                _confirmDelete();
+              }
+            },
+            itemBuilder: (context) => const <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(value: 'edit', child: Text('Ubah jadwal')),
+              PopupMenuItem<String>(value: 'delete', child: Text('Hapus jadwal')),
+            ],
+          ),
+        ],
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,

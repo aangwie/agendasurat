@@ -74,6 +74,8 @@ trait PresentsApiData
         return [
             'name' => $institution->display_name,
             'government' => $institution->display_government,
+            'institution_name' => $institution->institution_name,
+            'government_name' => $institution->government_name,
             'address' => $institution->address,
             'website' => $institution->website,
             'email' => $institution->email,
@@ -103,6 +105,12 @@ trait PresentsApiData
             'sifat_labels' => $letter->sifatLabels(),
             'has_attachment' => $letter->hasAttachment(),
             'attachment' => $this->attachmentPayload($letter),
+            'print_url' => URL::temporarySignedRoute(
+                'api.surat-masuk.cetak',
+                now()->addMinutes(60),
+                ['incomingLetter' => $letter->id],
+                absolute: false,
+            ),
             'can_manage' => $viewer?->canManageIncomingLetters() ?? false,
         ];
 
@@ -134,12 +142,21 @@ trait PresentsApiData
     protected function attachmentPayload(IncomingLetter $letter): array
     {
         $available = $letter->hasStoredAttachment();
+        $size = null;
+
+        if ($available) {
+            $size = \Illuminate\Support\Facades\Storage::disk(IncomingLetter::ATTACHMENT_DISK)
+                ->size((string) $letter->attachment_path);
+            $size = $size === false ? null : (int) $size;
+        }
 
         return [
             'available' => $available,
             'name' => $available ? $letter->attachmentLabel() : null,
             'kind' => $available ? $letter->attachmentPreviewKind() : 'other',
             'mime' => $available ? $letter->attachmentMimeType() : null,
+            'size_kb' => $size !== null ? max(1, (int) ceil($size / 1024)) : null,
+            'max_kb' => 10240,
             'url' => $available
                 ? URL::temporarySignedRoute(
                     'api.surat-masuk.lampiran',
@@ -226,17 +243,35 @@ trait PresentsApiData
             'jam_label' => $jadwal->jamLabel(),
             'tempat' => $jadwal->tempat,
             'pegawai_count' => $jadwal->pegawais->count(),
+            'pegawai_ids' => $jadwal->pegawais->pluck('id')->values()->all(),
             'pegawai' => $jadwal->pegawais
-                ->map(fn (Pegawai $pegawai): array => [
-                    'id' => $pegawai->id,
-                    'nama' => $pegawai->nama,
-                    'nip' => $pegawai->nip,
-                    'jabatan' => $pegawai->jabatan,
-                    'bidang' => $pegawai->user?->bidangLabel(),
-                ])
+                ->map(fn (Pegawai $pegawai): array => $this->pegawaiPayload($pegawai))
                 ->values()
                 ->all(),
             'created_by' => $jadwal->user?->name,
+        ];
+    }
+
+    /**
+     * Data pegawai (dipakai pada daftar pegawai & pilihan peserta jadwal).
+     *
+     * @return array<string, mixed>
+     */
+    protected function pegawaiPayload(Pegawai $pegawai): array
+    {
+        $pegawai->loadMissing('user');
+
+        return [
+            'id' => $pegawai->id,
+            'user_id' => $pegawai->user_id,
+            'nama' => $pegawai->nama,
+            'nip' => $pegawai->nip,
+            'jabatan' => $pegawai->jabatan,
+            'nomor_hp' => $pegawai->nomor_hp,
+            'bidang' => $pegawai->user?->name,
+            'bidang_label' => $pegawai->user?->bidangLabel(),
+            'kode_bidang' => $pegawai->user?->kode_bidang,
+            'label' => $pegawai->pickerLabel(),
         ];
     }
 

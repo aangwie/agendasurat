@@ -2,62 +2,36 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\HandlesNumberedLetters;
 use App\Http\Controllers\Api\Concerns\PresentsApiData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\TaskLetterRequest;
 use App\Models\TaskLetter;
+use App\Services\WhatsappNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TaskLetterController extends Controller
 {
+    use HandlesNumberedLetters;
     use PresentsApiData;
 
-    /**
-     * Pilihan jumlah baris per halaman.
-     *
-     * @var list<int>
-     */
-    private const PER_PAGE_OPTIONS = [10, 25, 50, 100];
-
-    private const DEFAULT_PER_PAGE = 10;
+    public function __construct(private readonly WhatsappNotifier $notifier) {}
 
     /**
-     * Daftar surat tugas.
+     * Daftar surat tugas beserta opsi formulir.
      */
     public function index(Request $request): JsonResponse
     {
-        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        return $this->numberedIndex($request, TaskLetter::class);
+    }
 
-        $perPage = (int) $request->query('per_page', self::DEFAULT_PER_PAGE);
-        if (! in_array($perPage, self::PER_PAGE_OPTIONS, true)) {
-            $perPage = self::DEFAULT_PER_PAGE;
-        }
-
-        $letters = TaskLetter::query()
-            ->with('user')
-            ->search($search)
-            ->orderByDesc('year')
-            ->orderByDesc('code')
-            ->orderByDesc('sub_code')
-            ->orderByDesc('id')
-            ->paginate($perPage)
-            ->withQueryString();
-
-        $user = $request->user();
-
-        return response()->json([
-            'data' => collect($letters->items())
-                ->map(fn (TaskLetter $letter): array => $this->numberedLetterPayload($letter, 'surat-tugas', $user))
-                ->all(),
-            'meta' => $this->paginationMeta($letters),
-            'filters' => [
-                'q' => $search,
-                'per_page' => $perPage,
-                'total' => TaskLetter::query()->count(),
-                'tahun' => (int) now()->year,
-                'total_tahun_ini' => TaskLetter::query()->where('year', now()->year)->count(),
-            ],
-        ]);
+    /**
+     * Opsi formulir surat tugas.
+     */
+    public function meta(Request $request): JsonResponse
+    {
+        return $this->numberedMeta($request, TaskLetter::class);
     }
 
     /**
@@ -70,5 +44,33 @@ class TaskLetterController extends Controller
         return response()->json([
             'data' => $this->numberedLetterPayload($taskLetter, 'surat-tugas', $request->user()),
         ]);
+    }
+
+    /**
+     * Simpan surat tugas baru.
+     */
+    public function store(TaskLetterRequest $request): JsonResponse
+    {
+        return $this->numberedStore(
+            $request,
+            TaskLetter::class,
+            fn (TaskLetter $letter): array => $this->notifier->notifyTaskLetter($letter),
+        );
+    }
+
+    /**
+     * Perbarui surat tugas.
+     */
+    public function update(TaskLetterRequest $request, TaskLetter $taskLetter): JsonResponse
+    {
+        return $this->numberedUpdate($request, $taskLetter);
+    }
+
+    /**
+     * Hapus surat tugas.
+     */
+    public function destroy(Request $request, TaskLetter $taskLetter): JsonResponse
+    {
+        return $this->numberedDestroy($request, $taskLetter);
     }
 }

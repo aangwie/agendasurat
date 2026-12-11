@@ -10,6 +10,8 @@ class AttachmentInfo {
     this.name,
     this.mime,
     this.url,
+    this.sizeKb,
+    this.maxKb,
   });
 
   factory AttachmentInfo.fromJson(Map<String, dynamic>? json) {
@@ -23,6 +25,8 @@ class AttachmentInfo {
       name: asString(json['name']),
       mime: asString(json['mime']),
       url: asString(json['url']),
+      sizeKb: asInt(json['size_kb']),
+      maxKb: asInt(json['max_kb']),
     );
   }
 
@@ -31,6 +35,10 @@ class AttachmentInfo {
   final String? name;
   final String? mime;
   final String? url;
+  final int? sizeKb;
+  final int? maxKb;
+
+  bool get isImage => kind == 'image';
 }
 
 /// Satu baris disposisi surat masuk.
@@ -78,6 +86,8 @@ class IncomingLetter {
     required this.hasAttachment,
     required this.attachment,
     required this.canManage,
+    this.sifatValues = const <String>[],
+    this.printUrl,
     this.receivedDate,
     this.letterDate,
     this.dispositions = const <Disposition>[],
@@ -98,8 +108,10 @@ class IncomingLetter {
       sender: asStringOr(json['sender'], '—'),
       subject: asStringOr(json['subject'], '—'),
       sifatLabels: asStringList(json['sifat_labels']),
+      sifatValues: asStringList(json['sifat']),
       hasAttachment: asBool(json['has_attachment']),
       attachment: AttachmentInfo.fromJson(asMap(json['attachment'])),
+      printUrl: asString(json['print_url']),
       canManage: asBool(json['can_manage']),
       dispositions: asMapList(json['dispositions'])
           .map(Disposition.fromJson)
@@ -120,8 +132,10 @@ class IncomingLetter {
   final String sender;
   final String subject;
   final List<String> sifatLabels;
+  final List<String> sifatValues;
   final bool hasAttachment;
   final AttachmentInfo attachment;
+  final String? printUrl;
   final bool canManage;
   final List<Disposition> dispositions;
   final String? createdAtLabel;
@@ -187,4 +201,122 @@ class IncomingLetterPage {
   final List<IncomingLetter> items;
   final PageMeta meta;
   final IncomingFilters filters;
+}
+
+/// Tujuan disposisi (bidang penerima) pada popup disposisi.
+class DispositionTarget {
+  const DispositionTarget({
+    required this.kodeBidang,
+    required this.name,
+    required this.label,
+    required this.canReceive,
+    this.alias,
+    this.dispositionId,
+    this.lastStatus,
+    this.lastStatusLabel,
+    this.lastSentAt,
+  });
+
+  factory DispositionTarget.fromJson(Map<String, dynamic> json) {
+    return DispositionTarget(
+      kodeBidang: asStringOr(json['kode_bidang'], '—'),
+      name: asStringOr(json['name'], '—'),
+      alias: asString(json['alias']),
+      label: asStringOr(json['label'], asStringOr(json['name'], '—')),
+      canReceive: asBool(json['can_receive']),
+      dispositionId: asInt(json['disposition_id']),
+      lastStatus: asString(json['last_status']),
+      lastStatusLabel: asString(json['last_status_label']),
+      lastSentAt: asString(json['last_sent_at']),
+    );
+  }
+
+  final String kodeBidang;
+  final String name;
+  final String? alias;
+  final String label;
+  final bool canReceive;
+  final int? dispositionId;
+  final String? lastStatus;
+  final String? lastStatusLabel;
+  final String? lastSentAt;
+
+  bool get hasActiveDisposition =>
+      dispositionId != null &&
+      (lastStatus == 'sent' ||
+          lastStatus == 'pending' ||
+          lastStatus == 'failed');
+}
+
+/// Data popup disposisi satu surat masuk.
+class DispositionData {
+  const DispositionData({
+    required this.attachment,
+    required this.targets,
+    this.letterAgendaNumber,
+    this.letterNumber,
+    this.letterSubject,
+    this.letterSender,
+    this.letterDateLabel,
+    this.receivedDateLabel,
+    this.sifatLabels = const <String>[],
+  });
+
+  factory DispositionData.fromJson(Map<String, dynamic> json) {
+    final letter = asMap(json['letter']);
+
+    return DispositionData(
+      attachment: AttachmentInfo.fromJson(asMap(json['attachment'])),
+      targets: asMapList(json['bidangs'])
+          .map(DispositionTarget.fromJson)
+          .toList(),
+      letterAgendaNumber: asString(letter['agenda_number']),
+      letterNumber: asString(letter['letter_number']),
+      letterSubject: asString(letter['subject']),
+      letterSender: asString(letter['sender']),
+      letterDateLabel: asString(letter['letter_date']),
+      receivedDateLabel: asString(letter['received_date']),
+      sifatLabels: asStringList(letter['sifat']),
+    );
+  }
+
+  final AttachmentInfo attachment;
+  final List<DispositionTarget> targets;
+  final String? letterAgendaNumber;
+  final String? letterNumber;
+  final String? letterSubject;
+  final String? letterSender;
+  final String? letterDateLabel;
+  final String? receivedDateLabel;
+  final List<String> sifatLabels;
+}
+
+/// Hasil pengiriman disposisi.
+class DispositionResult {
+  const DispositionResult({
+    required this.ok,
+    required this.sent,
+    required this.failed,
+    required this.skipped,
+    required this.message,
+    required this.attachment,
+  });
+
+  factory DispositionResult.fromJson(Map<String, dynamic> json) {
+    return DispositionResult(
+      ok: asBool(json['ok']),
+      sent: asIntOr(json['sent'], 0),
+      failed: asIntOr(json['failed'], 0),
+      skipped: asIntOr(json['skipped'], 0),
+      message: asStringOr(json['message'], 'Disposisi diproses.'),
+      attachment: AttachmentInfo.fromJson(asMap(json['attachment'])),
+    );
+  }
+
+  final bool ok;
+  final int sent;
+  final int failed;
+  final int skipped;
+  final String message;
+  final AttachmentInfo attachment;
 }

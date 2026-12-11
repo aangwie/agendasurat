@@ -86,6 +86,77 @@ class ApiClient {
     return _send('DELETE', path, body: body);
   }
 
+  /// Kirim formulir multipart (unggah lampiran / logo).
+  ///
+  /// [fields] dapat berisi nilai tunggal maupun daftar (mis. `bidangs`).
+  /// [files] memetakan nama field berkas ke path berkas di perangkat.
+  Future<Map<String, dynamic>> multipart(
+    String method,
+    String path, {
+    Map<String, dynamic> fields = const <String, dynamic>{},
+    Map<String, String> files = const <String, String>{},
+  }) async {
+    final uri = buildUri(path);
+    final request = http.MultipartRequest(method, uri);
+
+    request.headers['Accept'] = 'application/json';
+
+    final currentToken = token;
+    if (currentToken != null && currentToken.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $currentToken';
+    }
+
+    fields.forEach((key, value) {
+      if (value == null) {
+        return;
+      }
+
+      if (value is Iterable) {
+        var index = 0;
+        for (final item in value) {
+          if (item != null) {
+            request.fields['$key[$index]'] = item.toString();
+            index++;
+          }
+        }
+        return;
+      }
+
+      request.fields[key] = value.toString();
+    });
+
+    for (final entry in files.entries) {
+      if (File(entry.value).existsSync()) {
+        request.files.add(
+          await http.MultipartFile.fromPath(entry.key, entry.value),
+        );
+      }
+    }
+
+    late http.Response response;
+
+    try {
+      final streamed = await request.send().timeout(AppConfig.requestTimeout);
+      response = await http.Response.fromStream(streamed);
+    } on TimeoutException {
+      throw NetworkException(
+        'Server tidak merespons. Periksa koneksi dan alamat server.',
+      );
+    } on SocketException {
+      throw NetworkException(
+        'Tidak dapat terhubung ke server. Periksa alamat server dan jaringan.',
+      );
+    } on http.ClientException {
+      throw NetworkException(
+        'Tidak dapat terhubung ke server. Periksa alamat server dan jaringan.',
+      );
+    } catch (error) {
+      throw NetworkException('Terjadi kesalahan jaringan: $error');
+    }
+
+    return _handle(response);
+  }
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -130,6 +201,11 @@ class ApiClient {
       throw NetworkException('Terjadi kesalahan jaringan: $error');
     }
 
+    return _handle(response);
+  }
+
+  /// Ubah respons menjadi peta data atau lempar [ApiException].
+  Map<String, dynamic> _handle(http.Response response) {
     dynamic decoded;
 
     if (response.bodyBytes.isNotEmpty) {

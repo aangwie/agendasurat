@@ -765,8 +765,10 @@ langsung dari API server ini, dengan aksen warna yang sama (rose-600, zinc, navy
 - Autentikasi: **Bearer token** (tabel `api_tokens`, disimpan sebagai hash SHA-256, berlaku
   90 hari). Middleware: `App\Http\Middleware\AuthenticateApiToken` (alias `api.token`).
 - Endpoint baca: dashboard, surat masuk/keluar/tugas, SK Kadis, agenda, jadwal kegiatan,
-  klasifikasi, profil instansi, dan pilihan formulir (`/meta`).
-- Endpoint tulis: surat masuk (khusus admin & Subbag Umum) serta agenda.
+  klasifikasi, kode wilayah, profil instansi, dan pilihan formulir (`/meta`).
+- Endpoint tulis: surat masuk + disposisi/lampiran (khusus admin & Subbag Umum), agenda,
+  surat bernomor (keluar/tugas/SK Kadis), jadwal kegiatan, serta menu administrator
+  (pegawai, pengguna, profil instansi).
 - Lampiran surat: `GET /api/v1/surat-masuk/{id}/lampiran` memakai **signed URL** 60 menit,
   sehingga dapat dibuka di browser ponsel tanpa header Authorization.
 

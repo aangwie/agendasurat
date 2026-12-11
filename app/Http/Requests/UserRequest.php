@@ -137,10 +137,13 @@ class UserRequest extends FormRequest
     {
         $user = $this->route('pengguna');
 
-        session()->flash('open_form', $user ? 'edit' : 'create');
+        // Permintaan API Android tidak memiliki sesi; cukup kirim 422 JSON.
+        if ($this->hasSession()) {
+            session()->flash('open_form', $user ? 'edit' : 'create');
 
-        if ($user) {
-            session()->flash('open_form_id', $user->id);
+            if ($user) {
+                session()->flash('open_form_id', $user->id);
+            }
         }
 
         parent::failedValidation($validator);

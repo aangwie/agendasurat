@@ -5,8 +5,11 @@ import '../../repositories/auth_repository.dart';
 import '../../repositories/classification_repository.dart';
 import '../../repositories/dashboard_repository.dart';
 import '../../repositories/jadwal_repository.dart';
+import '../../repositories/kode_wilayah_repository.dart';
 import '../../repositories/letter_repository.dart';
+import '../../repositories/pegawai_repository.dart';
 import '../../repositories/profile_repository.dart';
+import '../../repositories/user_repository.dart';
 import 'session_controller.dart';
 
 /// Kumpulan layanan (repository) yang dipakai seluruh layar.
@@ -25,7 +28,10 @@ class AppServices {
     agenda = AgendaRepository(apiClient);
     jadwal = JadwalRepository(apiClient);
     classification = ClassificationRepository(apiClient);
+    kodeWilayah = KodeWilayahRepository(apiClient);
     profile = ProfileRepository(apiClient);
+    pegawai = PegawaiRepository(apiClient);
+    users = UserRepository(apiClient);
   }
 
   final ApiClient apiClient;
@@ -41,7 +47,10 @@ class AppServices {
   late final AgendaRepository agenda;
   late final JadwalRepository jadwal;
   late final ClassificationRepository classification;
+  late final KodeWilayahRepository kodeWilayah;
   late final ProfileRepository profile;
+  late final PegawaiRepository pegawai;
+  late final UserRepository users;
 
   /// Repository surat bernomor sesuai modul.
   NumberedLetterRepository numbered(LetterModule module) {

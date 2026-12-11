@@ -7,26 +7,40 @@ class JadwalPegawai {
   const JadwalPegawai({
     required this.id,
     required this.nama,
+    this.userId,
     this.nip,
     this.jabatan,
+    this.nomorHp,
     this.bidang,
+    this.bidangLabel,
+    this.label,
   });
 
   factory JadwalPegawai.fromJson(Map<String, dynamic> json) {
     return JadwalPegawai(
       id: asIntOr(json['id'], 0),
+      userId: asInt(json['user_id']),
       nama: asStringOr(json['nama'], '—'),
       nip: asString(json['nip']),
       jabatan: asString(json['jabatan']),
+      nomorHp: asString(json['nomor_hp']),
       bidang: asString(json['bidang']),
+      bidangLabel: asString(json['bidang_label']),
+      label: asString(json['label']),
     );
   }
 
   final int id;
+  final int? userId;
   final String nama;
   final String? nip;
   final String? jabatan;
+  final String? nomorHp;
   final String? bidang;
+  final String? bidangLabel;
+  final String? label;
+
+  String get pickerLabel => label ?? nama;
 }
 
 /// Jadwal kegiatan (dengan notifikasi WhatsApp di server).
@@ -39,6 +53,8 @@ class JadwalKegiatan {
     required this.tempat,
     required this.pegawaiCount,
     this.tanggal,
+    this.jam,
+    this.pegawaiIds = const <int>[],
     this.pegawai = const <JadwalPegawai>[],
     this.createdBy,
   });
@@ -49,9 +65,14 @@ class JadwalKegiatan {
       acara: asStringOr(json['acara'], '—'),
       tanggal: parseTanggal(asString(json['tanggal_kegiatan'])),
       tanggalLabel: asStringOr(json['tanggal_label'], '—'),
+      jam: asString(json['jam']),
       jamLabel: asStringOr(json['jam_label'], '—'),
       tempat: asStringOr(json['tempat'], '—'),
       pegawaiCount: asIntOr(json['pegawai_count'], 0),
+      pegawaiIds: asList(json['pegawai_ids'])
+          .map((item) => asIntOr(item, 0))
+          .where((item) => item > 0)
+          .toList(),
       pegawai: asMapList(json['pegawai']).map(JadwalPegawai.fromJson).toList(),
       createdBy: asString(json['created_by']),
     );
@@ -62,8 +83,10 @@ class JadwalKegiatan {
   final DateTime? tanggal;
   final String tanggalLabel;
   final String jamLabel;
+  final String? jam;
   final String tempat;
   final int pegawaiCount;
+  final List<int> pegawaiIds;
   final List<JadwalPegawai> pegawai;
   final String? createdBy;
 }
@@ -92,4 +115,40 @@ class JadwalPage {
       upcoming: asIntOr(filters['upcoming'], 0),
     );
   }
+}
+
+/// Opsi formulir jadwal dari `/api/v1/jadwal-kegiatan/meta`.
+class JadwalMeta {
+  const JadwalMeta({
+    required this.pegawais,
+    required this.notifyEnabled,
+    required this.pendingNotifikasi,
+    required this.total,
+    required this.upcoming,
+  });
+
+  factory JadwalMeta.fromJson(Map<String, dynamic> json) {
+    return JadwalMeta(
+      pegawais:
+          asMapList(json['pegawais']).map(JadwalPegawai.fromJson).toList(),
+      notifyEnabled: asBool(json['notify_enabled']),
+      pendingNotifikasi: asIntOr(json['pending_notifikasi'], 0),
+      total: asIntOr(json['total'], 0),
+      upcoming: asIntOr(json['upcoming'], 0),
+    );
+  }
+
+  static const JadwalMeta empty = JadwalMeta(
+    pegawais: <JadwalPegawai>[],
+    notifyEnabled: false,
+    pendingNotifikasi: 0,
+    total: 0,
+    upcoming: 0,
+  );
+
+  final List<JadwalPegawai> pegawais;
+  final bool notifyEnabled;
+  final int pendingNotifikasi;
+  final int total;
+  final int upcoming;
 }

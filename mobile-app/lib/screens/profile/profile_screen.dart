@@ -7,6 +7,10 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/status_badge.dart';
+import '../kode_wilayah/kode_wilayah_screen.dart';
+import '../pegawai/pegawai_screen.dart';
+import '../pengguna/pengguna_screen.dart';
+import 'profile_instansi_form_screen.dart';
 
 /// Profil akun, instansi, dan pengaturan sesi aplikasi.
 class ProfileScreen extends StatefulWidget {
@@ -132,6 +136,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _institutionCard(theme, session),
             const SizedBox(height: 16),
             _serverCard(theme, session.baseUrl),
+            const SizedBox(height: 16),
+            _dataCard(theme, session),
             const SizedBox(height: 16),
             _menuCard(theme),
             const SizedBox(height: 20),
@@ -303,6 +309,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _dataCard(ThemeData theme, SessionController session) {
+    final isAdmin = session.user?.isAdmin ?? false;
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: <Widget>[
+          if (isAdmin) ...<Widget>[
+            ListTile(
+              leading: const Icon(Icons.groups_outlined),
+              title: const Text('Pegawai'),
+              subtitle: const Text('Data pegawai peserta jadwal'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _open(const PegawaiScreen()),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.manage_accounts_outlined),
+              title: const Text('Pengguna'),
+              subtitle: const Text('Akun bidang & administrator'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _open(const PenggunaScreen()),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Profil Instansi'),
+              subtitle: const Text('Kop surat, logo, dan kontak'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _open(const ProfileInstansiFormScreen()),
+            ),
+            const Divider(height: 1),
+          ],
+          ListTile(
+            leading: const Icon(Icons.map_outlined),
+            title: const Text('Kode Wilayah'),
+            subtitle: const Text('Kode wilayah kearsipan'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _open(const KodeWilayahScreen()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _open(Widget screen) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => screen),
     );
   }
 

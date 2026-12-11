@@ -15,14 +15,16 @@ layar untuk menyegarkan.
 | Menu | Kemampuan |
 | --- | --- |
 | Beranda | Sapaan, tanggal, 4 kartu statistik, aksi cepat, 5 surat masuk terbaru, agenda & jadwal mendatang |
-| Surat Masuk | Daftar + pencarian + filter tahun, rincian + disposisi, lampiran (buka di browser), **catat/ubah/hapus** bila akun berhak |
-| Surat Keluar | Daftar + pencarian + rincian (baca saja) |
-| Surat Tugas | Daftar + pencarian + rincian (baca saja) |
-| SK Kadis | Daftar + pencarian + rincian (baca saja) |
+| Surat Masuk | Daftar + pencarian + filter tahun, rincian, **disposisi (kirim/batalkan)**, **unggah/hapus lampiran**, **cetak lembar disposisi**, serta **catat/ubah/hapus** bila akun berhak |
+| Surat Keluar | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
+| Surat Tugas | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
+| SK Kadis | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
 | Agenda | Daftar + pencarian, **tambah/ubah/hapus**, cek pemakaian ruangan/kendaraan pada tanggal tertentu |
-| Jadwal Kegiatan | Daftar + pencarian + rincian pegawai peserta (baca saja) |
+| Jadwal Kegiatan | Daftar + pencarian + rincian peserta, **tambah/ubah/hapus** beserta rencana notifikasi WhatsApp |
 | Klasifikasi | Telusuri kode arsip Permendagri 83/2022 (Pemda & Kemendagri) |
+| Kode Wilayah | Telusuri hierarki Kode Wilayah Kearsipan (Perbup Pacitan 87/2016) |
 | Profil | Data akun, profil instansi, alamat server, sinkronkan profil, keluar |
+| Menu admin | **Pegawai**, **Pengguna**, dan **Profil Instansi** (termasuk unggah logo) |
 
 Semua daftar mendukung **tarik-untuk-menyegarkan** dan **muat bertahap** (infinite scroll).
 
@@ -98,7 +100,16 @@ flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8000
 flutter build apk --release --dart-define=API_BASE_URL=https://agenda.domain.go.id
 ```
 
-APK hasil build tersimpan di `build/app/outputs/flutter-apk/app-release.apk`.
+APK hasil build tersimpan di `build/app/outputs/flutter-apk/`. Untuk memangkas ukuran,
+gunakan APK per arsitektur:
+
+```bash
+flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=https://agenda.domain.go.id
+```
+
+> Build Android memerlukan **JDK 17 atau 21**. Bila Gradle melaporkan
+> `Unsupported class file major version`, arahkan Flutter ke JDK tersebut dengan
+> `flutter config --jdk-dir="C:\path\ke\jdk-21"`.
 
 ### Akun demo
 
@@ -138,16 +149,27 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
 | GET | `/dashboard` | Statistik, surat terbaru, agenda & jadwal mendatang |
 | GET | `/meta` | Pilihan sifat surat, jenis pinjaman, ruangan, kendaraan |
 | GET | `/surat-masuk` | Daftar surat masuk (`tahun`, `q`, `page`, `per_page`) |
-| GET | `/surat-masuk/{id}` | Rincian + disposisi + tautan lampiran |
+| GET | `/surat-masuk/{id}` | Rincian + disposisi + tautan lampiran & cetak |
 | POST/PUT/DELETE | `/surat-masuk` | Hanya admin & Subbag Umum (kode `408.37.01`) |
 | GET | `/surat-masuk/{id}/lampiran` | Berkas lampiran (signed URL, tanpa token) |
-| GET | `/surat-keluar`, `/surat-tugas`, `/sk-kadis` | Arsip surat bernomor (baca) |
+| GET | `/surat-masuk/{id}/cetak` | Lembar disposisi siap cetak (signed URL) |
+| GET/POST/DELETE | `/surat-masuk/{id}/disposisi` | Data popup, kirim, dan batalkan disposisi |
+| POST/DELETE | `/surat-masuk/{id}/lampiran` | Unggah/ganti & hapus lampiran surat |
+| GET | `/surat-keluar`, `/surat-tugas`, `/sk-kadis` | Arsip surat bernomor |
+| GET | `/surat-keluar/meta`, `/surat-tugas/meta`, `/sk-kadis/meta` | Opsi formulir penomoran |
+| POST/PUT/DELETE | `/surat-keluar`, `/surat-tugas`, `/sk-kadis` | Tambah/ubah/hapus surat bernomor |
 | GET | `/agenda` | Daftar agenda |
 | GET | `/agenda/ketersediaan` | Pemakaian ruangan/kendaraan per tanggal |
 | POST/PUT/DELETE | `/agenda` | Tambah/ubah/hapus agenda |
 | GET | `/jadwal-kegiatan` | Daftar jadwal + pegawai peserta |
+| GET | `/jadwal-kegiatan/meta` | Opsi pegawai peserta & status notifikasi |
+| POST/PUT/DELETE | `/jadwal-kegiatan` | Tambah/ubah/hapus jadwal |
 | GET | `/klasifikasi` | Klasifikasi surat (`scope`, `q`, `page`) |
+| GET | `/kode-wilayah` | Hierarki Kode Wilayah Kearsipan |
 | GET | `/profil`, `/profil-instansi` | Profil akun & instansi |
+| POST | `/profil-instansi` | Perbarui profil instansi + logo (admin) |
+| GET/POST/PUT/DELETE | `/pegawai` | Data pegawai (admin) |
+| GET/POST/PUT/DELETE | `/pengguna` | Akun pengguna/bidang (admin) |
 
 ## 5. Catatan keamanan & batasan
 
@@ -155,8 +177,9 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
   logout menghapus token tersebut. Sesi web (cookie + CSRF) tidak terpengaruh.
 - `android:usesCleartextTraffic="true"` disediakan agar server pengembangan `http://` dapat
   diakses. Untuk produksi gunakan **HTTPS** dan hapus atribut tersebut.
-- Modul **surat keluar, surat tugas, SK Kadis, dan jadwal kegiatan** bersifat baca saja di
-  aplikasi; pencatatannya dilakukan melalui web (termasuk notifikasi WhatsApp).
+- Modul **surat keluar, surat tugas, SK Kadis, jadwal kegiatan, pegawai, pengguna, dan
+  profil instansi** hanya dapat diubah oleh akun yang berhak; administrator dapat mengelola
+  seluruh data, sedangkan pengguna biasa dibatasi pada surat miliknya sendiri.
 - Lampiran surat dibuka di browser ponsel melalui tautan bertanda tangan berumur pendek.
 
 ## 6. Pemecahan masalah

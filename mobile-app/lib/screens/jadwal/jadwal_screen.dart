@@ -7,6 +7,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/info_row.dart';
 import '../../models/jadwal.dart';
 import 'jadwal_detail_screen.dart';
+import 'jadwal_form_screen.dart';
 import 'widgets/jadwal_tile.dart';
 
 /// Daftar jadwal kegiatan (dibuat dari web, ditampilkan di aplikasi).
@@ -126,11 +127,25 @@ class _JadwalScreenState extends State<JadwalScreen> {
   }
 
   Future<void> _openDetail(JadwalKegiatan jadwal) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
         builder: (_) => JadwalDetailScreen(jadwal: jadwal),
       ),
     );
+
+    if (changed == true) {
+      await _load(reset: true);
+    }
+  }
+
+  Future<void> _create() async {
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => const JadwalFormScreen()),
+    );
+
+    if (created == true) {
+      await _load(reset: true);
+    }
   }
 
   @override
@@ -178,6 +193,11 @@ class _JadwalScreenState extends State<JadwalScreen> {
             Expanded(child: _buildBody()),
           ],
         ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _create,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Tambah'),
       ),
     );
   }

@@ -6,11 +6,14 @@ use App\Http\Controllers\Api\ClassificationController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\IncomingLetterController;
 use App\Http\Controllers\Api\JadwalKegiatanController;
+use App\Http\Controllers\Api\KodeWilayahController;
 use App\Http\Controllers\Api\MetaController;
 use App\Http\Controllers\Api\OutgoingLetterController;
+use App\Http\Controllers\Api\PegawaiController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\SkKadisLetterController;
 use App\Http\Controllers\Api\TaskLetterController;
+use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,11 +33,15 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:10,1')
         ->name('api.auth.login');
 
-    // Lampiran surat dibuka dari browser ponsel, jadi memakai tautan bertanda
-    // tangan berumur pendek (tanpa header Authorization).
+    // Lampiran & lembar disposisi dibuka dari browser ponsel, jadi memakai
+    // tautan bertanda tangan berumur pendek (tanpa header Authorization).
     Route::get('surat-masuk/{incomingLetter}/lampiran', [IncomingLetterController::class, 'attachment'])
         ->middleware('signed:relative')
         ->name('api.surat-masuk.lampiran');
+
+    Route::get('surat-masuk/{incomingLetter}/cetak', [IncomingLetterController::class, 'print'])
+        ->middleware('signed:relative')
+        ->name('api.surat-masuk.cetak');
 
     Route::middleware('api.token')->group(function () {
         Route::get('auth/me', [AuthController::class, 'me'])->name('api.auth.me');
@@ -46,25 +53,49 @@ Route::prefix('v1')->group(function () {
         Route::get('profil', [ProfileController::class, 'show'])->name('api.profil');
         Route::get('profil-instansi', [ProfileController::class, 'institution'])->name('api.profil-instansi');
 
-        // Surat masuk: semua pengguna dapat membaca, pencatatan dibatasi
-        // middleware `surat-masuk.manage` (sama seperti versi web).
+        // Surat masuk: semua pengguna dapat membaca, pencatatan & disposisi
+        // dibatasi middleware `surat-masuk.manage` (sama seperti versi web).
         Route::get('surat-masuk', [IncomingLetterController::class, 'index'])->name('api.surat-masuk.index');
         Route::get('surat-masuk/{incomingLetter}', [IncomingLetterController::class, 'show'])->name('api.surat-masuk.show');
         Route::middleware('surat-masuk.manage')->group(function () {
             Route::post('surat-masuk', [IncomingLetterController::class, 'store'])->name('api.surat-masuk.store');
             Route::put('surat-masuk/{incomingLetter}', [IncomingLetterController::class, 'update'])->name('api.surat-masuk.update');
             Route::delete('surat-masuk/{incomingLetter}', [IncomingLetterController::class, 'destroy'])->name('api.surat-masuk.destroy');
+
+            Route::get('surat-masuk/{incomingLetter}/disposisi', [IncomingLetterController::class, 'disposition'])
+                ->name('api.surat-masuk.disposisi');
+            Route::post('surat-masuk/{incomingLetter}/disposisi', [IncomingLetterController::class, 'sendDisposition'])
+                ->name('api.surat-masuk.disposisi.kirim');
+            Route::delete('surat-masuk/{incomingLetter}/disposisi', [IncomingLetterController::class, 'cancelDisposition'])
+                ->name('api.surat-masuk.disposisi.batal');
+
+            Route::post('surat-masuk/{incomingLetter}/lampiran', [IncomingLetterController::class, 'uploadAttachment'])
+                ->name('api.surat-masuk.lampiran.unggah');
+            Route::delete('surat-masuk/{incomingLetter}/lampiran', [IncomingLetterController::class, 'removeAttachment'])
+                ->name('api.surat-masuk.lampiran.hapus');
         });
 
-        // Arsip surat bernomor (baca saja dari aplikasi mobile).
+        // Arsip surat bernomor: daftar, rincian, dan CRUD.
+        Route::get('surat-keluar/meta', [OutgoingLetterController::class, 'meta'])->name('api.surat-keluar.meta');
         Route::get('surat-keluar', [OutgoingLetterController::class, 'index'])->name('api.surat-keluar.index');
+        Route::post('surat-keluar', [OutgoingLetterController::class, 'store'])->name('api.surat-keluar.store');
         Route::get('surat-keluar/{outgoingLetter}', [OutgoingLetterController::class, 'show'])->name('api.surat-keluar.show');
+        Route::put('surat-keluar/{outgoingLetter}', [OutgoingLetterController::class, 'update'])->name('api.surat-keluar.update');
+        Route::delete('surat-keluar/{outgoingLetter}', [OutgoingLetterController::class, 'destroy'])->name('api.surat-keluar.destroy');
 
+        Route::get('surat-tugas/meta', [TaskLetterController::class, 'meta'])->name('api.surat-tugas.meta');
         Route::get('surat-tugas', [TaskLetterController::class, 'index'])->name('api.surat-tugas.index');
+        Route::post('surat-tugas', [TaskLetterController::class, 'store'])->name('api.surat-tugas.store');
         Route::get('surat-tugas/{taskLetter}', [TaskLetterController::class, 'show'])->name('api.surat-tugas.show');
+        Route::put('surat-tugas/{taskLetter}', [TaskLetterController::class, 'update'])->name('api.surat-tugas.update');
+        Route::delete('surat-tugas/{taskLetter}', [TaskLetterController::class, 'destroy'])->name('api.surat-tugas.destroy');
 
+        Route::get('sk-kadis/meta', [SkKadisLetterController::class, 'meta'])->name('api.sk-kadis.meta');
         Route::get('sk-kadis', [SkKadisLetterController::class, 'index'])->name('api.sk-kadis.index');
+        Route::post('sk-kadis', [SkKadisLetterController::class, 'store'])->name('api.sk-kadis.store');
         Route::get('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'show'])->name('api.sk-kadis.show');
+        Route::put('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'update'])->name('api.sk-kadis.update');
+        Route::delete('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'destroy'])->name('api.sk-kadis.destroy');
 
         // Agenda kegiatan & peminjaman ruangan/kendaraan (baca & tulis).
         Route::get('agenda', [AgendaController::class, 'index'])->name('api.agenda.index');
@@ -74,9 +105,32 @@ Route::prefix('v1')->group(function () {
         Route::put('agenda/{agenda}', [AgendaController::class, 'update'])->name('api.agenda.update');
         Route::delete('agenda/{agenda}', [AgendaController::class, 'destroy'])->name('api.agenda.destroy');
 
+        // Jadwal kegiatan + notifikasi WhatsApp.
+        Route::get('jadwal-kegiatan/meta', [JadwalKegiatanController::class, 'meta'])->name('api.jadwal.meta');
         Route::get('jadwal-kegiatan', [JadwalKegiatanController::class, 'index'])->name('api.jadwal.index');
+        Route::post('jadwal-kegiatan', [JadwalKegiatanController::class, 'store'])->name('api.jadwal.store');
         Route::get('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'show'])->name('api.jadwal.show');
+        Route::put('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'update'])->name('api.jadwal.update');
+        Route::delete('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'destroy'])->name('api.jadwal.destroy');
 
         Route::get('klasifikasi', [ClassificationController::class, 'index'])->name('api.klasifikasi.index');
+        Route::get('kode-wilayah', [KodeWilayahController::class, 'index'])->name('api.kode-wilayah.index');
+
+        // Menu khusus administrator.
+        Route::middleware('admin')->group(function () {
+            Route::post('profil-instansi', [ProfileController::class, 'updateInstitution'])
+                ->name('api.profil-instansi.update');
+
+            Route::get('pegawai/meta', [PegawaiController::class, 'meta'])->name('api.pegawai.meta');
+            Route::get('pegawai', [PegawaiController::class, 'index'])->name('api.pegawai.index');
+            Route::post('pegawai', [PegawaiController::class, 'store'])->name('api.pegawai.store');
+            Route::put('pegawai/{pegawai}', [PegawaiController::class, 'update'])->name('api.pegawai.update');
+            Route::delete('pegawai/{pegawai}', [PegawaiController::class, 'destroy'])->name('api.pegawai.destroy');
+
+            Route::get('pengguna', [UserController::class, 'index'])->name('api.pengguna.index');
+            Route::post('pengguna', [UserController::class, 'store'])->name('api.pengguna.store');
+            Route::put('pengguna/{pengguna}', [UserController::class, 'update'])->name('api.pengguna.update');
+            Route::delete('pengguna/{pengguna}', [UserController::class, 'destroy'])->name('api.pengguna.destroy');
+        });
     });
 });
