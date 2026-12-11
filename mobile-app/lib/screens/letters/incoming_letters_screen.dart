@@ -133,7 +133,11 @@ class _IncomingLettersScreenState extends State<IncomingLettersScreen> {
   Future<void> _openForm({IncomingLetter? letter}) async {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => IncomingLetterFormScreen(letter: letter),
+        builder: (_) => IncomingLetterFormScreen(
+          letter: letter,
+          suggestedAgendaNumber: _filters.suggestedAgendaNumber,
+          year: _filters.year,
+        ),
       ),
     );
 
@@ -171,8 +175,7 @@ class _IncomingLettersScreenState extends State<IncomingLettersScreen> {
             SizedBox(height: 60),
             EmptyState(
               title: 'Belum ada surat masuk',
-              message:
-                  'Surat yang dicatat pada tahun ini akan tampil di sini.',
+              message: 'Surat yang dicatat pada tahun ini akan tampil di sini.',
             ),
           ],
         ),
@@ -307,9 +310,7 @@ class _YearFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final options = years.isEmpty
-        ? <int>[DateTime.now().year]
-        : years;
+    final options = years.isEmpty ? <int>[DateTime.now().year] : years;
 
     return DropdownButtonFormField<int>(
       value: options.contains(selected) ? selected : options.first,
@@ -334,4 +335,3 @@ class _YearFilter extends StatelessWidget {
     );
   }
 }
-

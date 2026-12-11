@@ -2,9 +2,9 @@
 # Jalankan dari folder mobile-app:
 #   powershell -ExecutionPolicy Bypass -File tool/build_release.ps1
 # Parameter opsional:
-#   -Version 1.0.1 -BaseUrl https://agendasurat.mufind.net
+#   -Version 1.0.2 -BaseUrl https://agendasurat.mufind.net
 param(
-    [string]$Version = '1.0.1',
+    [string]$Version = '1.0.2',
     [string]$BaseUrl = 'https://agendasurat.mufind.net'
 )
 

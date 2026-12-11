@@ -7,7 +7,7 @@ import '../core/theme/app_colors.dart';
 import '../core/widgets/app_card.dart';
 import '../core/widgets/app_logo.dart';
 
-/// Halaman masuk aplikasi (email + kata sandi + alamat server).
+/// Halaman masuk aplikasi (email + kata sandi).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -19,32 +19,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _serverController =
-      TextEditingController(text: AppConfig.defaultBaseUrl);
 
   bool _obscurePassword = true;
   bool _submitting = false;
-  bool _serverInitialized = false;
   String? _error;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-
-    if (!_serverInitialized) {
-      _serverInitialized = true;
-      final baseUrl = AppScope.of(context).session.baseUrl;
-      if (baseUrl.isNotEmpty) {
-        _serverController.text = baseUrl;
-      }
-    }
-  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
-    _serverController.dispose();
     super.dispose();
   }
 
@@ -64,7 +47,9 @@ class _LoginScreenState extends State<LoginScreen> {
       await AppScope.of(context).session.login(
             email: _emailController.text.trim(),
             password: _passwordController.text,
-            serverUrl: _serverController.text.trim(),
+            // Alamat server production tidak ditampilkan di halaman masuk.
+            // Pengujian lokal dapat memakai --dart-define=API_BASE_URL saat build.
+            serverUrl: AppConfig.defaultBaseUrl,
           );
       // Root widget otomatis menampilkan HomeShell setelah status berubah.
     } on ApiException catch (error) {
@@ -171,8 +156,6 @@ class _LoginScreenState extends State<LoginScreen> {
       _emailField(),
       const SizedBox(height: 12),
       _passwordField(),
-      const SizedBox(height: 12),
-      _serverField(),
       const SizedBox(height: 20),
       _submitButton(),
       const SizedBox(height: 12),
@@ -269,27 +252,6 @@ class _LoginScreenState extends State<LoginScreen> {
         return null;
       },
       onFieldSubmitted: (_) => _submit(),
-    );
-  }
-
-  Widget _serverField() {
-    return TextFormField(
-      controller: _serverController,
-      keyboardType: TextInputType.url,
-      autocorrect: false,
-      decoration: const InputDecoration(
-        labelText: 'Alamat server',
-        hintText: 'https://agendasurat.mufind.net',
-        prefixIcon: Icon(Icons.dns_outlined, size: 19),
-        helperText: 'Produksi: agendasurat.mufind.net • Lokal: 10.0.2.2:8000',
-        helperMaxLines: 2,
-      ),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) {
-          return 'Alamat server wajib diisi.';
-        }
-        return null;
-      },
     );
   }
 

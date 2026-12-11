@@ -10,9 +10,20 @@ import '../../models/incoming_letter.dart';
 
 /// Formulir pencatatan / perubahan surat masuk.
 class IncomingLetterFormScreen extends StatefulWidget {
-  const IncomingLetterFormScreen({super.key, this.letter});
+  const IncomingLetterFormScreen({
+    super.key,
+    this.letter,
+    this.suggestedAgendaNumber = '0',
+    this.year,
+  });
 
   final IncomingLetter? letter;
+
+  /// Nomor agenda berikutnya dari server (nomor terakhir tahun berjalan + 1).
+  final String suggestedAgendaNumber;
+
+  /// Tahun agenda yang sedang dipilih pada daftar surat masuk.
+  final int? year;
 
   @override
   State<IncomingLetterFormScreen> createState() =>
@@ -46,7 +57,7 @@ class _IncomingLetterFormScreenState extends State<IncomingLetterFormScreen> {
     final today = DateTime.now();
 
     _agendaController = TextEditingController(
-      text: letter?.agendaNumber ?? '0',
+      text: letter?.agendaNumber ?? widget.suggestedAgendaNumber,
     );
     _letterNumberController = TextEditingController(
       text: letter?.letterNumber ?? '',
@@ -65,6 +76,9 @@ class _IncomingLetterFormScreenState extends State<IncomingLetterFormScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _loadMeta();
+        if (!_isEditing) {
+          _refreshSuggestedAgendaNumber();
+        }
       }
     });
   }
@@ -86,6 +100,32 @@ class _IncomingLetterFormScreenState extends State<IncomingLetterFormScreen> {
     setState(() => _meta = meta);
   }
 
+  /// Ambil ulang nomor agenda terbaru langsung dari server saat formulir
+  /// dibuka, agar nomor yang tampil selalu nomor terakhir di database + 1.
+  Future<void> _refreshSuggestedAgendaNumber() async {
+    final initial = _agendaController.text;
+
+    try {
+      final page = await AppScope.of(context).incoming.fetch(
+            year: widget.year ?? DateTime.now().year,
+            page: 1,
+            perPage: 1,
+          );
+      final suggested = page.filters.suggestedAgendaNumber;
+
+      if (!mounted || suggested == initial) {
+        return;
+      }
+
+      // Jangan menimpa nomor yang sudah diubah pengguna.
+      if (_agendaController.text == initial) {
+        _agendaController.text = suggested;
+      }
+    } catch (_) {
+      // Nilai awal dari daftar surat tetap dipakai bila server tidak terjangkau.
+    }
+  }
+
   /// Label server ("Segera/Penting") dipetakan kembali ke nilai ("segera").
   Set<String> _sifatValuesFromLabels(List<String> labels) {
     const mapping = <String, String>{
@@ -94,10 +134,7 @@ class _IncomingLetterFormScreenState extends State<IncomingLetterFormScreen> {
       'Rahasia': 'rahasia',
     };
 
-    return labels
-        .map((label) => mapping[label])
-        .whereType<String>()
-        .toSet();
+    return labels.map((label) => mapping[label]).whereType<String>().toSet();
   }
 
   Future<void> _pickDate({required bool received}) async {
@@ -239,7 +276,7 @@ class _IncomingLetterFormScreenState extends State<IncomingLetterFormScreen> {
                       controller: _agendaController,
                       label: 'Nomor agenda',
                       field: 'agenda_number',
-                      hint: 'Contoh: 1600',
+                      hint: 'Otomatis: nomor terakhir + 1',
                       icon: Icons.tag_rounded,
                       keyboardType: TextInputType.number,
                       inputFormatters: <TextInputFormatter>[
@@ -400,4 +437,3 @@ class _IncomingLetterFormScreenState extends State<IncomingLetterFormScreen> {
     );
   }
 }
-

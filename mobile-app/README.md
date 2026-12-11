@@ -15,7 +15,7 @@ layar untuk menyegarkan.
 | Menu | Kemampuan |
 | --- | --- |
 | Beranda | Sapaan, tanggal, 4 kartu statistik, aksi cepat, 5 surat masuk terbaru, agenda & jadwal mendatang |
-| Surat Masuk | Daftar + pencarian + filter tahun, rincian, **disposisi (kirim/batalkan)**, **unggah/hapus lampiran**, **cetak lembar disposisi**, serta **catat/ubah/hapus** bila akun berhak |
+| Surat Masuk | Daftar + pencarian + filter tahun, rincian, **disposisi (kirim/batalkan)**, **unggah/hapus lampiran**, **cetak lembar disposisi**, serta **catat/ubah/hapus** bila akun berhak. Nomor agenda baru terisi otomatis dari nomor terakhir tahun berjalan + 1 |
 | Surat Keluar | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
 | Surat Tugas | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
 | SK Kadis | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
@@ -98,7 +98,8 @@ flutter run
 ### Alamat server
 
 Alamat bawaan: **`https://agendasurat.mufind.net`** (server hosting produksi).
-Alamat dapat diubah langsung pada kolom **Alamat server** di halaman masuk, atau saat build:
+Kolom alamat server **disembunyikan dari halaman masuk** agar pengguna cukup mengisi
+email dan kata sandi. Untuk pengujian lokal, alamat diatur saat build/run:
 
 ```bash
 # Emulator Android (10.0.2.2 = komputer host)
@@ -122,9 +123,9 @@ Skrip tersebut membangun tiga APK sekaligus dan menyalinnya ke folder `releases/
 
 | Berkas | Arsitektur | Peruntukan |
 | --- | --- | --- |
-| `agenda-surat-1.0.1-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
-| `agenda-surat-1.0.1-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
-| `agenda-surat-1.0.1-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
+| `agenda-surat-1.0.2-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
+| `agenda-surat-1.0.2-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
+| `agenda-surat-1.0.2-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
 
 Perintah manual yang setara:
 
@@ -211,7 +212,7 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
 
 | Gejala | Penyebab & solusi |
 | --- | --- |
-| "Tidak dapat terhubung ke server" | Alamat server salah / server tidak berjalan. Emulator memakai `10.0.2.2`, perangkat fisik memakai IP LAN. Jalankan `php artisan serve --host=0.0.0.0`. |
+| "Tidak dapat terhubung ke server" | Server hosting tidak berjalan atau jaringan perangkat bermasalah. Untuk pengujian lokal, build dengan `--dart-define=API_BASE_URL=http://10.0.2.2:8000` (emulator) atau IP LAN komputer. |
 | Respons 401 setelah beberapa lama | Token kedaluwarsa atau dihapus. Masuk kembali. |
 | Respons 403 saat mencatat surat masuk | Akun bukan admin/Subbag Umum (`408.37.01`). |
 | Lampiran 403/404 | Tautan kedaluwarsa (60 menit) atau berkas tidak ada. Segarkan rincian surat. |
