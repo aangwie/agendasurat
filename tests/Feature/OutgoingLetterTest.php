@@ -525,14 +525,21 @@ class OutgoingLetterTest extends TestCase
             ->assertDontSee('data-confirm-delete', escape: false)
             ->assertDontSee('data-outgoing-modal', escape: false)
             ->assertDontSee('data-outgoing-open="create"', escape: false)
-            ->assertSee('Anda hanya dapat melihat dan mencari surat keluar.')
+            // Non-admin hanya mendapat tombol permintaan nomor surat.
+            ->assertSee('Request Nomor Surat')
+            ->assertSee('data-request-number-open', escape: false)
+            ->assertSee('data-request-number-modal', escape: false)
+            ->assertDontSee('data-request-panel', escape: false)
             ->assertSee('Hanya administrator yang dapat mengubah atau menghapus surat');
 
         $this->actingAs($this->adminUser())
             ->get('/surat-keluar')
             ->assertSee('data-outgoing-edit="'.$letter->id.'"', escape: false)
             ->assertSee('data-confirm-delete', escape: false)
-            ->assertSee('data-outgoing-open="create"', escape: false);
+            ->assertSee('data-outgoing-open="create"', escape: false)
+            // Admin melihat antrean permintaan, bukan tombol permintaan.
+            ->assertSee('data-request-panel', escape: false)
+            ->assertDontSee('data-request-number-open', escape: false);
     }
 
     public function test_an_administrator_can_delete_the_letter(): void

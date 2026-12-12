@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\OutgoingLetterRequest;
+use App\Models\LetterNumberRequest;
 use App\Models\OutgoingLetter;
 use App\Models\User;
 use App\Services\WhatsappNotifier;
@@ -95,6 +96,22 @@ class OutgoingLetterController extends Controller
             'openLetter' => $openLetter,
             // CRUD arsip surat bernomor hanya untuk administrator; akun lain read only.
             'canManage' => $user->canManageNumberedLetters(),
+            // Permintaan nomor surat dari bidang (badge notifikasi untuk admin).
+            'pendingRequests' => $user->isAdmin()
+                ? LetterNumberRequest::query()
+                    ->with('user')
+                    ->pending()
+                    ->orderBy('id')
+                    ->get()
+                : collect(),
+            'myRequests' => $user->isAdmin()
+                ? collect()
+                : LetterNumberRequest::query()
+                    ->with('outgoingLetter')
+                    ->where('user_id', $user->id)
+                    ->orderByDesc('id')
+                    ->limit(10)
+                    ->get(),
         ];
 
         // Permintaan AJAX (datatable) hanya mengembalikan partial tabel.
@@ -107,6 +124,10 @@ class OutgoingLetterController extends Controller
 
     /**
      * Simpan surat keluar baru.
+     *
+     * Bila ada permintaan nomor surat dari bidang pemohon yang cocok (kode depan,
+     * uraian kegiatan, tanggal, dan kode bidang), permintaan tersebut ditandai
+     * terpenuhi lalu bidang pemohon menerima notifikasi WhatsApp.
      */
     public function store(OutgoingLetterRequest $request): RedirectResponse
     {
@@ -126,9 +147,60 @@ class OutgoingLetterController extends Controller
             'bidang' => $validated['bidang'],
         ]);
 
+        $status = $this->statusMessage($letter, $this->notifier->notifyOutgoingLetter($letter));
+
+        $fulfilled = $this->fulfilLetterNumberRequest($letter, $request->user());
+
+        if ($fulfilled !== null) {
+            $status .= ' '.$fulfilled;
+        }
+
         return redirect()
             ->route('surat-keluar.index')
-            ->with('status', $this->statusMessage($letter, $this->notifier->notifyOutgoingLetter($letter)));
+            ->with('status', trim($status));
+    }
+
+    /**
+     * Tandai permintaan nomor surat yang cocok sebagai terpenuhi.
+     *
+     * Pencocokan memakai kode depan, uraian kegiatan, tanggal surat, dan kode
+     * bidang pemohon. Bila ada beberapa permintaan identik, yang paling awal
+     * dipilih agar antrean tetap adil.
+     */
+    private function fulfilLetterNumberRequest(OutgoingLetter $letter, User $admin): ?string
+    {
+        $letterRequest = LetterNumberRequest::query()
+            ->with('user')
+            ->pending()
+            ->where('letter_prefix', $letter->letter_prefix)
+            ->where('subject', $letter->subject)
+            ->whereDate('letter_date', $letter->letter_date)
+            ->where('kode_bidang', $letter->kode_bidang)
+            ->orderBy('id')
+            ->first();
+
+        if ($letterRequest === null) {
+            return null;
+        }
+
+        $notice = $this->notifier->notifyLetterNumberFulfilled($letterRequest, $letter);
+
+        $letterRequest->forceFill([
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'outgoing_letter_id' => $letter->id,
+            'fulfilled_at' => now(),
+            'fulfilled_by' => $admin->id,
+            'fulfilled_notify_status' => ($notice['ok'] ?? false) ? 'sent' : 'failed',
+            'fulfilled_notify_message' => $notice['message'] ?? null,
+        ])->save();
+
+        $message = "Permintaan nomor dari {$letterRequest->bidang_name} ditandai terpenuhi.";
+
+        if (filled($notice['message'] ?? null)) {
+            $message .= ' '.$notice['message'];
+        }
+
+        return $message;
     }
 
     /**

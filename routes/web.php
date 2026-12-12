@@ -8,6 +8,7 @@ use App\Http\Controllers\InstitutionProfileController;
 use App\Http\Controllers\JadwalKegiatanController;
 use App\Http\Controllers\KodeWilayahController;
 use App\Http\Controllers\LetterClassificationController;
+use App\Http\Controllers\LetterNumberRequestController;
 use App\Http\Controllers\OutgoingLetterController;
 use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\ProfileController;
@@ -126,6 +127,13 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('surat-keluar', [OutgoingLetterController::class, 'index'])->name('surat-keluar.index');
+
+    // Permintaan nomor surat keluar dari bidang non-administrator.
+    // Administrator menerbitkan nomornya lewat formulir Tambah Surat Keluar.
+    Route::post('surat-keluar/permintaan-nomor', [LetterNumberRequestController::class, 'store'])
+        ->name('surat-keluar.permintaan.store');
+    Route::get('surat-keluar/permintaan-nomor', [LetterNumberRequestController::class, 'mine'])
+        ->name('surat-keluar.permintaan.mine');
 
     Route::get('surat-tugas', [TaskLetterController::class, 'index'])->name('surat-tugas.index');
 

@@ -1,10 +1,10 @@
-<a href="{{ route('surat-masuk.cetak', $letter) }}" target="_blank" rel="noopener"
-    title="Cetak surat" aria-label="Cetak surat {{ $letter->agenda_number }}"
-    class="grid size-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-zinc-900 hover:text-white">
-    <x-icon name="printer" class="size-4" />
-</a>
-
 @if ($canManage)
+    <a href="{{ route('surat-masuk.cetak', $letter) }}" target="_blank" rel="noopener"
+        title="Cetak surat" aria-label="Cetak surat {{ $letter->agenda_number }}"
+        class="grid size-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-zinc-900 hover:text-white">
+        <x-icon name="printer" class="size-4" />
+    </a>
+
     <button type="button" data-letter-disposisi="{{ $letter->id }}"
         data-disposisi-url="{{ route('surat-masuk.disposisi', $letter) }}"
         title="Disposisi surat" aria-label="Disposisi surat {{ $letter->agenda_number }}"
@@ -42,7 +42,7 @@
         </button>
     </form>
 @else
-    <span title="Hanya Subbagian Umum dan Kepegawaian atau admin yang dapat mengubah surat masuk"
+    <span title="Hanya administrator yang dapat mencetak, mendisposisikan, mengubah, atau menghapus surat masuk"
         class="grid size-8 cursor-not-allowed place-items-center rounded-lg text-zinc-300">
         <x-icon name="lock" class="size-4" />
     </span>

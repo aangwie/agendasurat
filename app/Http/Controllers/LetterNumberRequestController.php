@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\LetterNumberRequestRequest;
+use App\Models\LetterNumberRequest;
+use App\Services\WhatsappNotifier;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class LetterNumberRequestController extends Controller
+{
+    public function __construct(private readonly WhatsappNotifier $notifier) {}
+
+    /**
+     * Kirim permintaan nomor surat keluar (khusus akun non-administrator).
+     *
+     * Kode bidang otomatis diambil dari akun pemohon sehingga administrator
+     * langsung tahu bidang mana yang meminta nomor.
+     */
+    public function store(LetterNumberRequestRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validated();
+
+        $letterRequest = LetterNumberRequest::create([
+            'user_id' => $user->id,
+            'kode_bidang' => $user->kode_bidang,
+            'bidang_name' => $user->name,
+            'letter_prefix' => $validated['letter_prefix'],
+            'subject' => $validated['subject'],
+            'letter_date' => $validated['letter_date'],
+            'status' => LetterNumberRequest::STATUS_PENDING,
+        ]);
+
+        // Notifikasi WhatsApp ke administrator (kegagalan tidak membatalkan request).
+        $notice = $this->notifier->notifyLetterNumberRequest($letterRequest);
+
+        $letterRequest->forceFill([
+            'notify_status' => $this->notifyStatus($notice),
+            'notify_message' => $notice['message'] ?? null,
+        ])->save();
+
+        $message = 'Permintaan nomor surat terkirim. Administrator akan menerbitkan nomornya.';
+
+        if (filled($notice['message'] ?? null)) {
+            $message .= ' '.$notice['message'];
+        }
+
+        return response()->json([
+            'message' => $message,
+            'notice' => $notice,
+            'data' => $this->payload($letterRequest),
+            'pending_count' => $this->pendingCountFor($request),
+        ], 201);
+    }
+
+    /**
+     * Riwayat permintaan nomor surat milik pengguna yang sedang masuk.
+     */
+    public function mine(Request $request): JsonResponse
+    {
+        $requests = LetterNumberRequest::query()
+            ->with('outgoingLetter')
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (LetterNumberRequest $item): array => $this->payload($item));
+
+        return response()->json([
+            'data' => $requests,
+            'pending_count' => $this->pendingCountFor($request),
+        ]);
+    }
+
+    /**
+     * Jumlah permintaan yang masih menunggu nomor (untuk badge notifikasi admin).
+     */
+    public function pendingCountFor(Request $request): int
+    {
+        if (! $request->user()?->isAdmin()) {
+            return LetterNumberRequest::query()
+                ->where('user_id', $request->user()?->id)
+                ->pending()
+                ->count();
+        }
+
+        return LetterNumberRequest::query()->pending()->count();
+    }
+
+    /**
+     * Bentuk data permintaan untuk respons JSON.
+     *
+     * @return array<string, mixed>
+     */
+    private function payload(LetterNumberRequest $request): array
+    {
+        return [
+            'id' => $request->id,
+            'letter_prefix' => $request->letter_prefix,
+            'subject' => $request->subject,
+            'letter_date' => $request->letter_date?->format('Y-m-d'),
+            'letter_date_label' => $request->letterDateLabel(),
+            'kode_bidang' => $request->kode_bidang,
+            'bidang_name' => $request->bidang_name,
+            'status' => $request->status,
+            'status_label' => $request->statusLabel(),
+            'requested_at_label' => $request->requestedAtLabel(),
+            'letter_number' => $request->outgoingLetter?->fullCode(),
+        ];
+    }
+
+    /**
+     * Ringkas status notifikasi menjadi satu kata untuk disimpan.
+     *
+     * @param  array{ok?: bool, sent?: int, failed?: int, message?: string}  $notice
+     */
+    private function notifyStatus(array $notice): string
+    {
+        if (($notice['sent'] ?? 0) > 0) {
+            return 'sent';
+        }
+
+        return ($notice['failed'] ?? 0) > 0 ? 'failed' : 'skipped';
+    }
+}

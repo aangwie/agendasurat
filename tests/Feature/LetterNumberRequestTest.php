@@ -1,0 +1,381 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AppSetting;
+use App\Models\LetterNumberRequest;
+use App\Models\OutgoingLetter;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class LetterNumberRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * Nomor WhatsApp gateway yang "terhubung" pada sesi tersimpan.
+     */
+    private const GATEWAY_PHONE = '6281111111111';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Notifikasi dimatikan pada phpunit.xml; aktifkan khusus untuk test ini.
+        config(['whatsapp-gateway.notify_letters' => true]);
+        config(['whatsapp-gateway.device_suffix' => '']);
+
+        AppSetting::put('whatsapp_session_device', 'agenda-surat');
+        AppSetting::put('whatsapp_session_phone', self::GATEWAY_PHONE);
+    }
+
+    /**
+     * Akun bidang pemohon (non-administrator).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function bidangUser(array $attributes = []): User
+    {
+        return User::factory()->create(array_merge([
+            'name' => 'Bidang Pendidik dan Tenaga Kependidikan (PTK)',
+            'kode_bidang' => '408.37.06',
+            'phone' => '628123456789',
+        ], $attributes));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ], $overrides);
+    }
+
+    /**
+     * Administrator penerima notifikasi permintaan.
+     */
+    private function adminRecipient(): User
+    {
+        return User::factory()->admin()->create([
+            'name' => 'Administrator',
+            'phone' => '6281222222222',
+        ]);
+    }
+
+    public function test_guests_cannot_request_a_letter_number(): void
+    {
+        $this->postJson('/surat-keluar/permintaan-nomor', $this->payload())
+            ->assertUnauthorized();
+    }
+
+    public function test_a_bidang_user_can_request_a_letter_number(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true, 'messageId' => 'MSG-1']),
+        ]);
+
+        $user = $this->bidangUser();
+        $this->adminRecipient();
+
+        $this->actingAs($user)
+            ->postJson('/surat-keluar/permintaan-nomor', $this->payload())
+            ->assertCreated()
+            ->assertJsonPath('data.letter_prefix', '400.3.5')
+            ->assertJsonPath('data.subject', 'Undangan Rapat Koordinasi')
+            ->assertJsonPath('data.kode_bidang', '408.37.06')
+            ->assertJsonPath('data.status', LetterNumberRequest::STATUS_PENDING)
+            ->assertJsonPath('pending_count', 1);
+
+        // Kode bidang otomatis diambil dari akun pemohon.
+        $this->assertDatabaseHas('letter_number_requests', [
+            'user_id' => $user->id,
+            'kode_bidang' => '408.37.06',
+            'bidang_name' => 'Bidang Pendidik dan Tenaga Kependidikan (PTK)',
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'status' => LetterNumberRequest::STATUS_PENDING,
+            'notify_status' => 'sent',
+        ]);
+    }
+
+    public function test_an_administrator_cannot_request_a_letter_number(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->postJson('/surat-keluar/permintaan-nomor', $this->payload())
+            ->assertForbidden();
+
+        $this->assertSame(0, LetterNumberRequest::query()->count());
+    }
+
+    public function test_the_request_requires_a_prefix_subject_and_date(): void
+    {
+        $this->actingAs($this->bidangUser())
+            ->postJson('/surat-keluar/permintaan-nomor', [
+                'letter_prefix' => '',
+                'subject' => '',
+                'letter_date' => '',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['letter_prefix', 'subject', 'letter_date']);
+
+        $this->assertSame(0, LetterNumberRequest::query()->count());
+    }
+
+    public function test_the_prefix_rejects_slashes_and_spaces(): void
+    {
+        $user = $this->bidangUser();
+
+        $this->actingAs($user)
+            ->postJson('/surat-keluar/permintaan-nomor', $this->payload(['letter_prefix' => '400/3']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('letter_prefix');
+
+        $this->actingAs($user)
+            ->postJson('/surat-keluar/permintaan-nomor', $this->payload(['letter_prefix' => '400 3']))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('letter_prefix');
+    }
+
+    public function test_requesting_a_number_notifies_administrators_on_whatsapp(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true, 'messageId' => 'MSG-1']),
+        ]);
+
+        $this->adminRecipient();
+
+        $this->actingAs($this->bidangUser())
+            ->postJson('/surat-keluar/permintaan-nomor', $this->payload())
+            ->assertCreated();
+
+        Http::assertSent(function (Request $request): bool {
+            $message = (string) ($request['pesan'] ?? '');
+
+            return str_ends_with($request->url(), '/send')
+                && $request['nomor_penerima'] === '6281222222222'
+                && str_contains($message, 'Permintaan Nomor Surat Baru')
+                && str_contains($message, '400.3.5')
+                && str_contains($message, 'Undangan Rapat Koordinasi')
+                && str_contains($message, '408.37.06');
+        });
+    }
+
+    public function test_the_request_is_saved_even_when_the_gateway_is_unreachable(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'error'], 500),
+        ]);
+
+        $this->adminRecipient();
+
+        $this->actingAs($this->bidangUser())
+            ->postJson('/surat-keluar/permintaan-nomor', $this->payload())
+            ->assertCreated();
+
+        $this->assertSame(1, LetterNumberRequest::query()->count());
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/send'));
+
+        $request = LetterNumberRequest::query()->firstOrFail();
+        $this->assertSame('skipped', $request->notify_status);
+    }
+
+    public function test_administrators_see_pending_requests_on_the_outgoing_page(): void
+    {
+        $bidang = $this->bidangUser();
+
+        LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'letter_prefix' => '800.1.11.1',
+            'subject' => 'Rapat Evaluasi Program',
+            'letter_date' => '2026-02-03',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/surat-keluar')
+            ->assertOk()
+            ->assertSee('data-request-panel', escape: false)
+            ->assertSee('800.1.11.1')
+            ->assertSee('Rapat Evaluasi Program')
+            ->assertSee('408.37.06')
+            ->assertSee('data-request-row', escape: false);
+    }
+
+    public function test_non_administrators_see_the_request_button_and_their_history(): void
+    {
+        $bidang = $this->bidangUser();
+
+        LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+        ]);
+
+        $this->actingAs($bidang)
+            ->get('/surat-keluar')
+            ->assertOk()
+            ->assertSee('data-request-number-open', escape: false)
+            ->assertSee('Request Nomor Surat')
+            ->assertSee('data-request-number-modal', escape: false)
+            ->assertSee('400.3.5')
+            ->assertSee('Menunggu nomor')
+            ->assertDontSee('data-request-panel', escape: false);
+    }
+
+    public function test_issuing_the_letter_number_fulfils_the_matching_request_and_notifies_the_bidang(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true, 'messageId' => 'MSG-2']),
+        ]);
+
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'bidang_name' => $bidang->name,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/surat-keluar', [
+                'year' => 2026,
+                'month' => 1,
+                'code' => '00',
+                'sub_code' => '01',
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Undangan Rapat Koordinasi',
+                'letter_date' => '2026-01-12',
+                'bidang_user_id' => $bidang->id,
+            ])
+            ->assertRedirect(route('surat-keluar.index'))
+            ->assertSessionHasNoErrors();
+
+        $letter = OutgoingLetter::query()->firstOrFail();
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'id' => $letterRequest->id,
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'outgoing_letter_id' => $letter->id,
+            'fulfilled_notify_status' => 'sent',
+        ]);
+
+        $this->assertNotNull($letterRequest->fresh()->fulfilled_at);
+
+        // Bidang pemohon menerima nomor lengkapnya lewat WhatsApp.
+        Http::assertSent(function (Request $request) use ($letter): bool {
+            $message = (string) ($request['pesan'] ?? '');
+
+            return str_ends_with($request->url(), '/send')
+                && $request['nomor_penerima'] === '628123456789'
+                && str_contains($message, 'Nomor Surat Keluar Anda Sudah Terbit')
+                && str_contains($message, $letter->fullCode());
+        });
+    }
+
+    public function test_a_letter_without_a_matching_request_leaves_requests_pending(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true]),
+        ]);
+
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        // Uraian kegiatan berbeda sehingga tidak dianggap permintaan yang sama.
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/surat-keluar', [
+                'year' => 2026,
+                'month' => 1,
+                'code' => '00',
+                'sub_code' => '01',
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Perihal Lain Sekali',
+                'letter_date' => '2026-01-12',
+                'bidang_user_id' => $bidang->id,
+            ])
+            ->assertRedirect(route('surat-keluar.index'));
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'id' => $letterRequest->id,
+            'status' => LetterNumberRequest::STATUS_PENDING,
+            'outgoing_letter_id' => null,
+        ]);
+    }
+
+    public function test_only_the_oldest_matching_request_is_fulfilled(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true]),
+        ]);
+
+        $bidang = $this->bidangUser();
+
+        $first = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        $second = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/surat-keluar', [
+                'year' => 2026,
+                'month' => 1,
+                'code' => '00',
+                'sub_code' => '01',
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Undangan Rapat Koordinasi',
+                'letter_date' => '2026-01-12',
+                'bidang_user_id' => $bidang->id,
+            ])
+            ->assertRedirect(route('surat-keluar.index'));
+
+        $this->assertSame(LetterNumberRequest::STATUS_FULFILLED, $first->fresh()->status);
+        $this->assertSame(LetterNumberRequest::STATUS_PENDING, $second->fresh()->status);
+    }
+
+    public function test_the_pending_count_endpoint_lists_the_users_own_requests(): void
+    {
+        $bidang = $this->bidangUser();
+
+        LetterNumberRequest::factory()->create(['user_id' => $bidang->id]);
+        LetterNumberRequest::factory()->create(['user_id' => User::factory()->create()->id]);
+
+        $this->actingAs($bidang)
+            ->getJson('/surat-keluar/permintaan-nomor')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('pending_count', 1);
+    }
+}

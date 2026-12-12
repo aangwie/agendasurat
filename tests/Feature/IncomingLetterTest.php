@@ -416,14 +416,18 @@ class IncomingLetterTest extends TestCase
             ->assertDontSee('data-letter-edit', escape: false)
             ->assertDontSee('data-confirm-delete', escape: false)
             ->assertDontSee('data-letter-modal', escape: false)
-            // Cetak tetap tersedia.
-            ->assertSee('/cetak', escape: false);
+            // Seluruh aksi (termasuk cetak) hanya untuk administrator.
+            ->assertDontSee('/cetak', escape: false)
+            ->assertDontSee('data-letter-disposisi', escape: false)
+            ->assertSee('Hanya administrator yang dapat mencetak, mendisposisikan, mengubah, atau menghapus surat masuk');
     }
 
-    public function test_read_only_users_can_open_the_print_sheet(): void
+    public function test_the_print_sheet_route_stays_reachable_by_any_logged_in_user(): void
     {
         $letter = IncomingLetter::create($this->payload());
 
+        // Tombol cetak hanya tampil untuk admin, tetapi tautan cetak tetap sah
+        // bila dibuka langsung (mis. dari tautan lama atau notifikasi).
         $this->actingAs($this->reader())
             ->get("/surat-masuk/{$letter->id}/cetak")
             ->assertOk()

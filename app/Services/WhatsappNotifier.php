@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\IncomingLetter;
+use App\Models\LetterNumberRequest;
 use App\Models\OutgoingLetter;
 use App\Models\SkKadisLetter;
 use App\Models\TaskLetter;
@@ -133,6 +134,108 @@ class WhatsappNotifier
     public function notifySkKadisLetter(SkKadisLetter $letter): array
     {
         return $this->notifyAdmins($this->skKadisLetterMessage($letter));
+    }
+
+    /**
+     * Beri tahu administrator bahwa ada permintaan nomor surat baru.
+     *
+     * @return array{ok: bool, sent: int, skipped: int, failed: int, message: string}
+     */
+    public function notifyLetterNumberRequest(LetterNumberRequest $request): array
+    {
+        return $this->notifyAdmins($this->letterNumberRequestMessage($request));
+    }
+
+    /**
+     * Beri tahu bidang pemohon bahwa nomor suratnya sudah terbit.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function notifyLetterNumberFulfilled(LetterNumberRequest $request, OutgoingLetter $letter): array
+    {
+        if (! $this->enabled()) {
+            return ['ok' => false, 'message' => 'Notifikasi WhatsApp dinonaktifkan.'];
+        }
+
+        $phone = filled($request->user?->phone)
+            ? $this->gateway->normalizePhone((string) $request->user->phone)
+            : null;
+
+        if ($phone === null) {
+            return ['ok' => false, 'message' => 'Pemohon belum memiliki nomor WhatsApp.'];
+        }
+
+        if ($phone === $this->gatewayPhone()) {
+            return ['ok' => false, 'message' => 'Nomor pemohon sama dengan nomor gateway.'];
+        }
+
+        $timeout = max(3, (int) config('whatsapp-gateway.notify_timeout', 5));
+
+        $health = $this->gateway->health($timeout);
+
+        if (! $health['ok']) {
+            return ['ok' => false, 'message' => 'Gateway WhatsApp tidak dapat dihubungi.'];
+        }
+
+        try {
+            $result = $this->gateway->send($phone, $this->letterNumberFulfilledMessage($request, $letter), $timeout);
+        } catch (Throwable $exception) {
+            return ['ok' => false, 'message' => $exception->getMessage()];
+        }
+
+        return $result['ok']
+            ? ['ok' => true, 'message' => 'Notifikasi nomor surat terkirim ke bidang pemohon.']
+            : ['ok' => false, 'message' => (string) ($result['message'] ?? 'Gagal dikirim.')];
+    }
+
+    /**
+     * Isi pesan permintaan nomor surat untuk administrator.
+     */
+    public function letterNumberRequestMessage(LetterNumberRequest $request): string
+    {
+        $lines = [
+            '*Permintaan Nomor Surat Baru*',
+            '',
+            '*Nomor Kode:* '.$request->letter_prefix,
+            '*Uraian Kegiatan:* '.$request->subject,
+            '*Tanggal Surat:* '.$request->letterDateLabel(),
+            '*Kode Bidang:* '.($request->kode_bidang ?: '—'),
+            '*Bidang:* '.($request->bidang_name ?: '—'),
+            '*Diminta oleh:* '.($request->user?->name ?? '—'),
+            '*Waktu:* '.$request->requestedAtLabel(),
+            '',
+            'Terbitkan nomor surat melalui menu Surat Keluar → Tambah Surat Keluar.',
+            (string) config('app.name', 'Agenda Surat'),
+        ];
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Isi pesan pemberitahuan nomor surat terbit untuk bidang pemohon.
+     */
+    public function letterNumberFulfilledMessage(LetterNumberRequest $request, OutgoingLetter $letter): string
+    {
+        $lines = [
+            '*Nomor Surat Keluar Anda Sudah Terbit*',
+            '',
+            '*Nomor Surat:* '.$letter->fullCode(),
+            '*Uraian Kegiatan:* '.$letter->subject,
+            '*Tanggal Surat:* '.$letter->letterDateLabel(),
+            '*Bidang:* '.($letter->bidang ?: '—'),
+            '*Kode Bidang:* '.($letter->kode_bidang ?: '—'),
+        ];
+
+        if ($letter->letter_prefix !== $request->letter_prefix) {
+            $lines[] = '*Nomor Kode Diminta:* '.$request->letter_prefix;
+        }
+
+        $lines[] = '';
+        $lines[] = 'Nomor ini siap dipakai untuk surat Anda.';
+        $lines[] = 'Diterbitkan '.($letter->created_at?->locale('id')->translatedFormat('j F Y, H:i') ?? '—').' WIB.';
+        $lines[] = (string) config('app.name', 'Agenda Surat');
+
+        return implode("\n", $lines);
     }
 
     /**

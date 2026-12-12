@@ -14,6 +14,7 @@ import { initJadwalKegiatan } from './jadwal';
 import { initPegawaiMultiselects } from './multiselect';
 import { initPegawaiManagement } from './pegawai-data';
 import { initOutgoingLetters } from './surat-keluar';
+import { initLetterNumberRequests } from './surat-keluar-permintaan';
 import { initTaskLetters } from './surat-tugas';
 import { initSkKadisLetters } from './sk-kadis';
 import { initSearchableSelects } from './searchable-select';
@@ -336,6 +337,7 @@ onReady(() => {
     initPegawaiMultiselects();
     initJadwalKegiatan();
     initOutgoingLetters();
+    initLetterNumberRequests();
     initTaskLetters();
     initSkKadisLetters();
     initDateDisplays();

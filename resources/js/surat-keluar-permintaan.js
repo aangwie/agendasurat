@@ -1,0 +1,207 @@
+/**
+ * Permintaan nomor surat keluar (khusus akun non-administrator).
+ *
+ * Menampilkan popup SweetAlert2 berisi nomor kode (mis. 800.1.11.1 atau
+ * 400.3.5), uraian kegiatan, dan tanggal surat. Kode bidang diambil otomatis
+ * dari akun pemohon sehingga administrator langsung tahu bidang peminta.
+ */
+const SWAL_STYLE = {
+    popup: 'rounded-2xl font-sans',
+    confirmButton: 'rounded-xl',
+    cancelButton: 'rounded-xl',
+    input: 'form-input',
+};
+
+const escapeHtml = (value) =>
+    String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+
+export function initLetterNumberRequests() {
+    const modal = document.querySelector('[data-request-number-modal]');
+
+    if (!modal || !window.Swal) {
+        return;
+    }
+
+    const storeUrl = modal.dataset.storeUrl;
+    const bidangName = modal.dataset.bidangName ?? '';
+    const kodeBidang = (modal.dataset.kodeBidang ?? '').trim();
+    const defaultDate = modal.dataset.defaultDate ?? '';
+
+    if (!storeUrl) {
+        return;
+    }
+
+    const openPopup = async () => {
+        const { value: formValues } = await window.Swal.fire({
+            title: 'Request Nomor Surat',
+            width: '34rem',
+            html: `
+                <p class="mb-4 text-left text-xs leading-relaxed text-zinc-500">
+                    Nomor surat akan diterbitkan oleh administrator. Anda akan menerima
+                    notifikasi WhatsApp setelah nomornya terbit.
+                </p>
+
+                <div class="space-y-3 text-left">
+                    <div>
+                        <label for="request-letter-prefix" class="form-label">
+                            Nomor Kode <span class="text-rose-500">*</span>
+                        </label>
+                        <input id="request-letter-prefix" class="swal2-input form-input"
+                            placeholder="Contoh: 800.1.11.1 atau 400.3.5" autocomplete="off">
+                    </div>
+
+                    <div>
+                        <label for="request-subject" class="form-label">
+                            Uraian Kegiatan <span class="text-rose-500">*</span>
+                        </label>
+                        <textarea id="request-subject" rows="3" class="swal2-textarea form-input"
+                            maxlength="255" placeholder="Ringkasan kegiatan surat"></textarea>
+                    </div>
+
+                    <div>
+                        <label for="request-letter-date" class="form-label">
+                            Tanggal Surat <span class="text-rose-500">*</span>
+                        </label>
+                        <input id="request-letter-date" type="date" class="swal2-input form-input"
+                            value="${escapeHtml(defaultDate)}">
+                    </div>
+
+                    <div>
+                        <p class="form-label">Bidang</p>
+                        <div class="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-700">
+                            <span class="min-w-0 truncate font-medium">${escapeHtml(bidangName)}</span>
+                            <span class="ml-auto shrink-0 rounded-md bg-zinc-900 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+                                ${escapeHtml(kodeBidang || '—')}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `,
+            focusConfirm: false,
+            showCancelButton: true,
+            confirmButtonText: 'Kirim Permintaan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#e11d48',
+            cancelButtonColor: '#52525b',
+            reverseButtons: true,
+            customClass: SWAL_STYLE,
+            preConfirm: () => {
+                const letterPrefix = document.getElementById('request-letter-prefix')?.value.trim() ?? '';
+                const subject = document.getElementById('request-subject')?.value.trim() ?? '';
+                const letterDate = document.getElementById('request-letter-date')?.value ?? '';
+
+                if (letterPrefix === '') {
+                    window.Swal.showValidationMessage('Nomor kode surat wajib diisi.');
+
+                    return false;
+                }
+
+                if (!/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(letterPrefix)) {
+                    window.Swal.showValidationMessage(
+                        'Nomor kode hanya boleh berisi huruf, angka, titik, dan tanda hubung.',
+                    );
+
+                    return false;
+                }
+
+                if (subject === '') {
+                    window.Swal.showValidationMessage('Uraian kegiatan wajib diisi.');
+
+                    return false;
+                }
+
+                if (letterDate === '') {
+                    window.Swal.showValidationMessage('Tanggal surat wajib diisi.');
+
+                    return false;
+                }
+
+                return { letter_prefix: letterPrefix, subject, letter_date: letterDate };
+            },
+        });
+
+        if (!formValues) {
+            return;
+        }
+
+        try {
+            window.Swal.fire({
+                title: 'Mengirim permintaan…',
+                allowOutsideClick: false,
+                didOpen: () => window.Swal.showLoading(),
+            });
+
+            const response = await fetch(storeUrl, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+                body: JSON.stringify(formValues),
+            });
+
+            const data = await response.json().catch(() => ({}));
+
+            if (response.status === 422) {
+                const firstError = Object.values(data?.errors ?? {}).flat()[0];
+
+                window.Swal.fire({
+                    icon: 'error',
+                    title: 'Periksa kembali isian',
+                    text: firstError ?? 'Data permintaan belum lengkap.',
+                    confirmButtonColor: '#e11d48',
+                    customClass: SWAL_STYLE,
+                });
+
+                return;
+            }
+
+            if (!response.ok) {
+                window.Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal mengirim',
+                    text: data?.message ?? 'Permintaan nomor surat gagal dikirim. Coba lagi.',
+                    confirmButtonColor: '#e11d48',
+                    customClass: SWAL_STYLE,
+                });
+
+                return;
+            }
+
+            window.Swal.fire({
+                icon: 'success',
+                title: 'Permintaan terkirim',
+                text: data?.message ?? 'Administrator akan menerbitkan nomor surat Anda.',
+                confirmButtonText: 'Muat ulang',
+                confirmButtonColor: '#e11d48',
+                customClass: SWAL_STYLE,
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    window.location.reload();
+                }
+            });
+        } catch (error) {
+            window.Swal.fire({
+                icon: 'error',
+                title: 'Koneksi bermasalah',
+                text: 'Permintaan nomor surat gagal dikirim. Periksa jaringan lalu coba lagi.',
+                confirmButtonColor: '#e11d48',
+                customClass: SWAL_STYLE,
+            });
+        }
+    };
+
+    document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-request-number-open]')) {
+            event.preventDefault();
+            openPopup();
+        }
+    });
+}
