@@ -6,6 +6,7 @@ import '../../repositories/classification_repository.dart';
 import '../../repositories/dashboard_repository.dart';
 import '../../repositories/jadwal_repository.dart';
 import '../../repositories/kode_wilayah_repository.dart';
+import '../../repositories/letter_number_request_repository.dart';
 import '../../repositories/letter_repository.dart';
 import '../../repositories/pegawai_repository.dart';
 import '../../repositories/profile_repository.dart';
@@ -25,6 +26,7 @@ class AppServices {
     outgoing = NumberedLetterRepository(apiClient, LetterModule.outgoing);
     task = NumberedLetterRepository(apiClient, LetterModule.task);
     skKadis = NumberedLetterRepository(apiClient, LetterModule.skKadis);
+    letterRequests = LetterNumberRequestRepository(apiClient);
     agenda = AgendaRepository(apiClient);
     jadwal = JadwalRepository(apiClient);
     classification = ClassificationRepository(apiClient);
@@ -44,6 +46,7 @@ class AppServices {
   late final NumberedLetterRepository outgoing;
   late final NumberedLetterRepository task;
   late final NumberedLetterRepository skKadis;
+  late final LetterNumberRequestRepository letterRequests;
   late final AgendaRepository agenda;
   late final JadwalRepository jadwal;
   late final ClassificationRepository classification;

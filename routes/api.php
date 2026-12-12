@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\IncomingLetterController;
 use App\Http\Controllers\Api\JadwalKegiatanController;
 use App\Http\Controllers\Api\KodeWilayahController;
+use App\Http\Controllers\Api\LetterNumberRequestController;
 use App\Http\Controllers\Api\MetaController;
 use App\Http\Controllers\Api\OutgoingLetterController;
 use App\Http\Controllers\Api\PegawaiController;
@@ -84,6 +85,16 @@ Route::prefix('v1')->group(function () {
         Route::get('surat-tugas/meta', [TaskLetterController::class, 'meta'])->name('api.surat-tugas.meta');
         Route::get('surat-tugas', [TaskLetterController::class, 'index'])->name('api.surat-tugas.index');
         Route::get('surat-tugas/{taskLetter}', [TaskLetterController::class, 'show'])->name('api.surat-tugas.show');
+
+        // Permintaan nomor surat keluar & surat tugas dari akun bidang.
+        Route::get('permintaan-nomor', [LetterNumberRequestController::class, 'index'])
+            ->name('api.permintaan-nomor.index');
+        Route::post('permintaan-nomor', [LetterNumberRequestController::class, 'store'])
+            ->name('api.permintaan-nomor.store');
+        Route::put('permintaan-nomor/{letterNumberRequest}', [LetterNumberRequestController::class, 'update'])
+            ->name('api.permintaan-nomor.update');
+        Route::delete('permintaan-nomor/{letterNumberRequest}', [LetterNumberRequestController::class, 'destroy'])
+            ->name('api.permintaan-nomor.destroy');
 
         Route::get('sk-kadis/meta', [SkKadisLetterController::class, 'meta'])->name('api.sk-kadis.meta');
         Route::get('sk-kadis', [SkKadisLetterController::class, 'index'])->name('api.sk-kadis.index');

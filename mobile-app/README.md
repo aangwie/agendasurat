@@ -16,8 +16,8 @@ layar untuk menyegarkan.
 | --- | --- |
 | Beranda | Sapaan, tanggal, 4 kartu statistik, aksi cepat, 5 surat masuk terbaru, agenda & jadwal mendatang |
 | Surat Masuk | Daftar + pencarian + filter tahun, rincian, **disposisi (kirim/batalkan)**, **unggah/hapus lampiran**, **cetak lembar disposisi**, serta **catat/ubah/hapus** bila akun berhak. Nomor agenda baru terisi otomatis dari nomor terakhir tahun berjalan + 1 |
-| Surat Keluar | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
-| Surat Tugas | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
+| Surat Keluar | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
+| Surat Tugas | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | SK Kadis | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
 | Agenda | Daftar + pencarian, **tambah/ubah/hapus**, cek pemakaian ruangan/kendaraan pada tanggal tertentu |
 | Jadwal Kegiatan | Daftar + pencarian + rincian peserta, **tambah/ubah/hapus** beserta rencana notifikasi WhatsApp |
@@ -123,9 +123,9 @@ Skrip tersebut membangun tiga APK sekaligus dan menyalinnya ke folder `releases/
 
 | Berkas | Arsitektur | Peruntukan |
 | --- | --- | --- |
-| `agenda-surat-1.0.2-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
-| `agenda-surat-1.0.2-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
-| `agenda-surat-1.0.2-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
+| `agenda-surat-1.0.3-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
+| `agenda-surat-1.0.3-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
+| `agenda-surat-1.0.3-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
 
 Perintah manual yang setara:
 
@@ -184,6 +184,7 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
 | GET | `/surat-keluar`, `/surat-tugas`, `/sk-kadis` | Arsip surat bernomor |
 | GET | `/surat-keluar/meta`, `/surat-tugas/meta`, `/sk-kadis/meta` | Opsi formulir penomoran |
 | POST/PUT/DELETE | `/surat-keluar`, `/surat-tugas`, `/sk-kadis` | Tambah/ubah/hapus surat bernomor |
+| GET/POST/PUT/DELETE | `/permintaan-nomor` | Request nomor surat keluar/tugas (`letter_type`), riwayat pemohon, tanggapi/batalkan admin |
 | GET | `/agenda` | Daftar agenda |
 | GET | `/agenda/ketersediaan` | Pemakaian ruangan/kendaraan per tanggal |
 | POST/PUT/DELETE | `/agenda` | Tambah/ubah/hapus agenda |

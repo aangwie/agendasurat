@@ -34,6 +34,13 @@ enum LetterModule {
   final String endpoint;
   final String title;
   final String description;
+
+  /// Jenis permintaan nomor surat pada API (`outgoing` / `task`).
+  String get requestType =>
+      this == LetterModule.task ? 'task' : 'outgoing';
+
+  /// SK Kadis tidak memiliki alur permintaan nomor dari bidang.
+  bool get supportsNumberRequests => this != LetterModule.skKadis;
 }
 
 /// Surat bernomor (keluar / tugas / SK Kadis).

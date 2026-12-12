@@ -4,6 +4,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/state/app_scope.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
+import '../../models/letter_number_request.dart';
 import '../../models/numbered_letter.dart';
 
 /// Formulir penambahan / perubahan arsip surat bernomor.
@@ -12,10 +13,14 @@ class NumberedLetterFormScreen extends StatefulWidget {
     super.key,
     required this.module,
     this.letter,
+    this.responseRequest,
   });
 
   final LetterModule module;
   final NumberedLetter? letter;
+
+  /// Permintaan nomor yang sedang ditanggapi administrator.
+  final LetterNumberRequest? responseRequest;
 
   @override
   State<NumberedLetterFormScreen> createState() =>
@@ -49,14 +54,24 @@ class _NumberedLetterFormScreenState extends State<NumberedLetterFormScreen> {
     super.initState();
 
     final letter = widget.letter;
+    final response = widget.responseRequest;
     final now = DateTime.now();
+    final initialDate = response?.letterDate ?? letter?.letterDate ?? now;
 
-    _prefixController = TextEditingController(text: letter?.letterPrefix ?? '');
-    _subjectController = TextEditingController(text: letter?.subject ?? '');
+    _prefixController = TextEditingController(
+      text: response?.letterPrefix ?? letter?.letterPrefix ?? '',
+    );
+    _subjectController = TextEditingController(
+      text: response?.subject ?? letter?.subject ?? '',
+    );
 
-    _letterDate = letter?.letterDate ?? now;
-    _year = letter?.year ?? now.year;
-    _month = letter?.month ?? now.month;
+    _letterDate = initialDate;
+    _year = response != null
+        ? initialDate.year
+        : (letter?.year ?? now.year);
+    _month = response != null
+        ? initialDate.month
+        : (letter?.month ?? now.month);
     _code = letter?.code ?? '00';
     _subCode = letter?.subCode ?? '01';
 
@@ -88,11 +103,22 @@ class _NumberedLetterFormScreenState extends State<NumberedLetterFormScreen> {
         _loadingMeta = false;
 
         if (!_isEditing) {
-          _year = meta.defaults.year;
-          _month = meta.defaults.month;
-          _code = meta.defaults.code;
-          _subCode = meta.defaults.subCode;
-          _bidangUserId = meta.defaults.bidangUserId;
+          final response = widget.responseRequest;
+
+          if (response != null) {
+            // Tanggapi permintaan: tanggal surat permintaan menentukan tahun
+            // dan bulan nomor urut, sedangkan bidang mengikuti pemohon.
+            _year = response.letterDate?.year ?? meta.defaults.year;
+            _month = response.letterDate?.month ?? meta.defaults.month;
+            _bidangUserId = response.userId;
+            _subCode = meta.defaults.subCode;
+          } else {
+            _year = meta.defaults.year;
+            _month = meta.defaults.month;
+            _code = meta.defaults.code;
+            _subCode = meta.defaults.subCode;
+            _bidangUserId = meta.defaults.bidangUserId;
+          }
 
           if (!meta.codesForMonth(_month).contains(_code)) {
             final codes = meta.codesForMonth(_month);
@@ -205,6 +231,10 @@ class _NumberedLetterFormScreenState extends State<NumberedLetterFormScreen> {
         'sub_code': _subCode,
         'bidang_user_id': _bidangUserId,
       });
+
+      if (widget.responseRequest != null) {
+        payload['request_id'] = widget.responseRequest!.id;
+      }
     }
 
     try {
@@ -250,7 +280,9 @@ class _NumberedLetterFormScreenState extends State<NumberedLetterFormScreen> {
         title: Text(
           _isEditing
               ? 'Ubah ${widget.module.title}'
-              : 'Tambah ${widget.module.title}',
+              : widget.responseRequest != null
+                  ? 'Tanggapi Permintaan'
+                  : 'Tambah ${widget.module.title}',
         ),
       ),
       body: SafeArea(
@@ -260,6 +292,8 @@ class _NumberedLetterFormScreenState extends State<NumberedLetterFormScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
             children: <Widget>[
               if (_error != null) _errorBanner(theme),
+              if (widget.responseRequest != null && !_isEditing)
+                _responseBanner(theme),
               if (_loadingMeta)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
@@ -319,6 +353,39 @@ class _NumberedLetterFormScreenState extends State<NumberedLetterFormScreen> {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.error,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _responseBanner(ThemeData theme) {
+    final request = widget.responseRequest!;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withOpacity(0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.primary.withOpacity(0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            Icons.mark_email_read_outlined,
+            size: 18,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Menanggapi permintaan nomor dari ${request.bidangName}. '
+              'Nomor kode, perihal, dan tanggal sudah diisi otomatis. '
+              'Pilih kode dan subkode arsip yang belum terpakai.',
+              style: theme.textTheme.bodySmall,
             ),
           ),
         ],

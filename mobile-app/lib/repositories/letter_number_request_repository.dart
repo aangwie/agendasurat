@@ -1,0 +1,64 @@
+import '../core/api/api_client.dart';
+import '../core/utils/formatters.dart';
+import '../core/utils/json_utils.dart';
+import '../models/letter_number_request.dart';
+import '../models/numbered_letter.dart';
+
+/// Permintaan nomor surat keluar / surat tugas untuk aplikasi Android.
+class LetterNumberRequestRepository {
+  LetterNumberRequestRepository(this._api);
+
+  final ApiClient _api;
+
+  /// Antrean permintaan (administrator) atau riwayat milik akun (bidang).
+  Future<LetterNumberRequestList> fetch(LetterModule module) async {
+    final json = await _api.get(
+      '/api/v1/permintaan-nomor',
+      query: <String, dynamic>{'letter_type': module.requestType},
+    );
+
+    return LetterNumberRequestList.fromJson(json);
+  }
+
+  Future<LetterNumberRequest> create({
+    required LetterModule module,
+    required String letterPrefix,
+    required String subject,
+    required DateTime letterDate,
+  }) async {
+    final json = await _api.post(
+      '/api/v1/permintaan-nomor',
+      body: <String, dynamic>{
+        'letter_type': module.requestType,
+        'letter_prefix': letterPrefix.trim(),
+        'subject': subject.trim(),
+        'letter_date': toApiDate(letterDate),
+      },
+    );
+
+    return LetterNumberRequest.fromJson(asMap(json['data']));
+  }
+
+  Future<LetterNumberRequest> update({
+    required int id,
+    required String letterPrefix,
+    required String subject,
+    required DateTime letterDate,
+  }) async {
+    final json = await _api.put(
+      '/api/v1/permintaan-nomor/$id',
+      body: <String, dynamic>{
+        'letter_prefix': letterPrefix.trim(),
+        'subject': subject.trim(),
+        'letter_date': toApiDate(letterDate),
+      },
+    );
+
+    return LetterNumberRequest.fromJson(asMap(json['data']));
+  }
+
+  Future<String> remove(int id) async {
+    final json = await _api.delete('/api/v1/permintaan-nomor/$id');
+    return asStringOr(json['message'], 'Permintaan nomor surat dihapus.');
+  }
+}

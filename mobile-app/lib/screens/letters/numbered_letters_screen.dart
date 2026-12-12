@@ -3,9 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/state/app_scope.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_card.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/info_row.dart';
+import '../../models/letter_number_request.dart';
 import '../../models/numbered_letter.dart';
+import 'letter_number_request_form_screen.dart';
+import 'letter_number_requests_screen.dart';
 import 'numbered_letter_detail_screen.dart';
 import 'numbered_letter_form_screen.dart';
 import 'widgets/numbered_letter_tile.dart';
@@ -36,6 +41,8 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
   bool _canManage = false;
   Timer? _debounce;
 
+  LetterNumberRequestList _requests = LetterNumberRequestList.empty;
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +51,7 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
       if (mounted) {
         _load(reset: true);
         _loadMeta();
+        _loadRequests();
       }
     });
   }
@@ -142,6 +150,55 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
     }
   }
 
+  Future<void> _loadRequests() async {
+    if (!widget.module.supportsNumberRequests) {
+      return;
+    }
+
+    try {
+      final result =
+          await AppScope.of(context).letterRequests.fetch(widget.module);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _requests = result);
+    } catch (_) {
+      // Abaikan: panel permintaan tetap menampilkan data terakhir.
+    }
+  }
+
+  Future<void> _refresh() async {
+    await _load(reset: true);
+    await _loadRequests();
+    await _loadMeta();
+  }
+
+  Future<void> _openRequests() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LetterNumberRequestsScreen(module: widget.module),
+      ),
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    await _refresh();
+  }
+
+  Future<void> _createRequest() async {
+    final created = await Navigator.of(context).push<LetterNumberRequest>(
+      MaterialPageRoute<LetterNumberRequest>(
+        builder: (_) => LetterNumberRequestFormScreen(module: widget.module),
+      ),
+    );
+
+    if (created != null) {
+      await _loadRequests();
+    }
+  }
+
   Future<void> _create() async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
@@ -152,6 +209,7 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
     if (created == true) {
       await _load(reset: true);
       _loadMeta();
+      _loadRequests();
     }
   }
 
@@ -173,6 +231,8 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isAdmin = AppScope.of(context).session.user?.isAdmin ?? false;
+    final supportsRequests = widget.module.supportsNumberRequests;
 
     return Scaffold(
       appBar: AppBar(
@@ -180,7 +240,7 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
         actions: <Widget>[
           IconButton(
             tooltip: 'Segarkan',
-            onPressed: () => _load(reset: true),
+            onPressed: _refresh,
             icon: const Icon(Icons.refresh_rounded),
           ),
         ],
@@ -210,6 +270,10 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
                       Text('Total $_total', style: theme.textTheme.labelMedium),
                     ],
                   ),
+                  if (supportsRequests) ...<Widget>[
+                    const SizedBox(height: 8),
+                    _requestPanel(isAdmin),
+                  ],
                 ],
               ),
             ),
@@ -217,13 +281,93 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
           ],
         ),
       ),
-      floatingActionButton: _canManage
+      floatingActionButton: supportsRequests && !isAdmin
           ? FloatingActionButton.extended(
-              onPressed: _create,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Tambah'),
+              onPressed: _createRequest,
+              icon: const Icon(Icons.send_rounded),
+              label: const Text('Request Nomor'),
             )
-          : null,
+          : _canManage
+              ? FloatingActionButton.extended(
+                  onPressed: _create,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Tambah'),
+                )
+              : null,
+    );
+  }
+
+  Widget _requestPanel(bool isAdmin) {
+    final theme = Theme.of(context);
+    final pending = _requests.pendingCount;
+    final title = isAdmin
+        ? 'Permintaan Nomor Surat'
+        : 'Permintaan Nomor Surat Saya';
+    final subtitle = isAdmin
+        ? pending > 0
+            ? '$pending permintaan menunggu ditanggapi'
+            : 'Tidak ada permintaan menunggu'
+        : pending > 0
+            ? '$pending permintaan menunggu nomor'
+            : 'Riwayat permintaan dan nomor yang sudah terbit';
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      color: AppColors.amber500.withOpacity(0.06),
+      borderColor: AppColors.amber500.withOpacity(0.30),
+      onTap: _openRequests,
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.amber500,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.notifications_active_rounded,
+              size: 18,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(subtitle, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          if (pending > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.amber600,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '$pending',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          const SizedBox(width: 2),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ),
     );
   }
 
@@ -235,13 +379,13 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
     if (_error != null && _items.isEmpty) {
       return ErrorView(
         message: _error!,
-        onRetry: () => _load(reset: true),
+        onRetry: _refresh,
       );
     }
 
     if (_items.isEmpty) {
       return RefreshIndicator(
-        onRefresh: () => _load(reset: true),
+        onRefresh: _refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: <Widget>[
@@ -258,7 +402,7 @@ class _NumberedLettersScreenState extends State<NumberedLettersScreen> {
     }
 
     return RefreshIndicator(
-      onRefresh: () => _load(reset: true),
+      onRefresh: _refresh,
       child: ListView.separated(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),

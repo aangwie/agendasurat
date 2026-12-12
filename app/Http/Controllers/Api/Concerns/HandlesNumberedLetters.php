@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers\Api\Concerns;
 
+use App\Models\LetterNumberRequest;
+use App\Models\OutgoingLetter;
+use App\Models\SkKadisLetter;
+use App\Models\TaskLetter;
 use App\Models\User;
+use App\Services\WhatsappNotifier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Logika bersama untuk arsip surat bernomor: surat keluar, surat tugas,
@@ -98,12 +104,89 @@ trait HandlesNumberedLetters
             $message .= ' '.$notice['message'];
         }
 
+        $fulfilled = $this->fulfilLetterNumberRequest($letter, $request);
+
+        if ($fulfilled !== null) {
+            $message .= ' '.$fulfilled;
+        }
+
         return response()->json([
             'message' => $message,
             'notice' => $notice,
             'data' => $this->numberedLetterPayload($letter->fresh('user'), $this->numberedModule($modelClass), $request->user()),
             'filters' => $this->numberedFilters($request, $modelClass),
         ], 201);
+    }
+
+    /**
+     * Tandai permintaan nomor surat yang cocok sebagai terpenuhi.
+     *
+     * Bila administrator menanggapi permintaan tertentu, ID permintaan itu yang
+     * dipakai. Tanpa ID, pencocokan memakai kode depan, uraian kegiatan, tanggal
+     * surat, dan kode bidang pemohon.
+     */
+    protected function fulfilLetterNumberRequest(Model $letter, Request $request): ?string
+    {
+        $admin = $request->user();
+
+        if ($admin === null || ! $admin->isAdmin()) {
+            return null;
+        }
+
+        $type = $letter instanceof TaskLetter
+            ? LetterNumberRequest::TYPE_TASK
+            : LetterNumberRequest::TYPE_OUTGOING;
+
+        $foreignKey = $type === LetterNumberRequest::TYPE_TASK
+            ? 'task_letter_id'
+            : 'outgoing_letter_id';
+
+        $requestId = $request->input('request_id');
+
+        $letterRequest = null;
+
+        if (filled($requestId)) {
+            $letterRequest = LetterNumberRequest::query()
+                ->with('user')
+                ->whereKey((int) $requestId)
+                ->where('letter_type', $type)
+                ->pending()
+                ->first();
+        }
+
+        $letterRequest ??= LetterNumberRequest::query()
+            ->with('user')
+            ->where('letter_type', $type)
+            ->pending()
+            ->where('letter_prefix', $letter->letter_prefix)
+            ->where('subject', $letter->subject)
+            ->whereDate('letter_date', $letter->letter_date)
+            ->where('kode_bidang', $letter->kode_bidang)
+            ->orderBy('id')
+            ->first();
+
+        if ($letterRequest === null) {
+            return null;
+        }
+
+        $notice = app(WhatsappNotifier::class)->notifyLetterNumberFulfilled($letterRequest, $letter);
+
+        $letterRequest->forceFill([
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            $foreignKey => $letter->getKey(),
+            'fulfilled_at' => now(),
+            'fulfilled_by' => $admin->id,
+            'fulfilled_notify_status' => ($notice['ok'] ?? false) ? 'sent' : 'failed',
+            'fulfilled_notify_message' => $notice['message'] ?? null,
+        ])->save();
+
+        $message = "Permintaan nomor dari {$letterRequest->bidang_name} ditandai terpenuhi.";
+
+        if (filled($notice['message'] ?? null)) {
+            $message .= ' '.$notice['message'];
+        }
+
+        return $message;
     }
 
     /**
@@ -136,10 +219,30 @@ trait HandlesNumberedLetters
         $code = $letter->fullCode();
         $label = $this->numberedLabel($letter::class);
 
-        $letter->delete();
+        $removedRequests = DB::transaction(function () use ($letter): int {
+            $foreignKey = match (true) {
+                $letter instanceof OutgoingLetter => 'outgoing_letter_id',
+                $letter instanceof TaskLetter => 'task_letter_id',
+                default => null,
+            };
+
+            $removed = $foreignKey === null
+                ? 0
+                : LetterNumberRequest::query()->where($foreignKey, $letter->getKey())->delete();
+
+            $letter->delete();
+
+            return $removed;
+        });
+
+        $message = "{$label} {$code} berhasil dihapus.";
+
+        if ($removedRequests > 0) {
+            $message .= " {$removedRequests} riwayat permintaan nomor surat terkait juga dihapus.";
+        }
 
         return response()->json([
-            'message' => "{$label} {$code} berhasil dihapus.",
+            'message' => $message,
             'filters' => $this->numberedFilters($request, $letter::class),
         ]);
     }
@@ -238,9 +341,9 @@ trait HandlesNumberedLetters
     protected function numberedLabel(string $modelClass): string
     {
         return match ($modelClass) {
-            \App\Models\OutgoingLetter::class => 'Surat keluar',
-            \App\Models\TaskLetter::class => 'Surat tugas',
-            \App\Models\SkKadisLetter::class => 'SK Kadis',
+            OutgoingLetter::class => 'Surat keluar',
+            TaskLetter::class => 'Surat tugas',
+            SkKadisLetter::class => 'SK Kadis',
             default => 'Surat',
         };
     }
@@ -253,9 +356,9 @@ trait HandlesNumberedLetters
     protected function numberedModule(string $modelClass): string
     {
         return match ($modelClass) {
-            \App\Models\OutgoingLetter::class => 'surat-keluar',
-            \App\Models\TaskLetter::class => 'surat-tugas',
-            \App\Models\SkKadisLetter::class => 'sk-kadis',
+            OutgoingLetter::class => 'surat-keluar',
+            TaskLetter::class => 'surat-tugas',
+            SkKadisLetter::class => 'sk-kadis',
             default => 'surat',
         };
     }
