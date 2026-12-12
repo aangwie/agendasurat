@@ -16,7 +16,8 @@
                 ['title' => 'Surat Masuk', 'icon' => 'inbox', 'route' => 'surat-masuk.index'],
                 ['title' => 'Surat Keluar', 'icon' => 'paper-airplane', 'route' => 'surat-keluar.index'],
                 ['title' => 'Surat Tugas', 'icon' => 'clipboard-document-list', 'route' => 'surat-tugas.index'],
-                ['title' => 'SK Kadis', 'icon' => 'document-text', 'route' => 'sk-kadis.index'],
+                // SK Kadis hanya untuk administrator.
+                ['title' => 'SK Kadis', 'icon' => 'document-text', 'route' => 'sk-kadis.index', 'adminOnly' => true],
                 ['title' => 'Agenda', 'icon' => 'calendar', 'route' => 'agenda.index'],
                 ['title' => 'Jadwal Kegiatan', 'icon' => 'bell', 'route' => 'jadwal-kegiatan.index'],
                 ['title' => 'Klasifikasi', 'icon' => 'folder', 'route' => 'klasifikasi.index'],
@@ -45,6 +46,19 @@
         $navigation,
         fn (array $group): bool => ! ($group['adminOnly'] ?? false) || $isAdmin,
     ));
+
+    // Sembunyikan menu yang ditandai khusus admin (mis. SK Kadis).
+    $navigation = array_map(function (array $group) use ($isAdmin): array {
+        $group['items'] = array_values(array_filter(
+            $group['items'],
+            fn (array $item): bool => ! ($item['adminOnly'] ?? false) || $isAdmin,
+        ));
+
+        return $group;
+    }, $navigation);
+
+    // Buang grup yang seluruh menunya tersembunyi.
+    $navigation = array_values(array_filter($navigation, fn (array $group): bool => $group['items'] !== []));
 
     $isActive = function (string $route): bool {
         if (request()->routeIs($route)) {

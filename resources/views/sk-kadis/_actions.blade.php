@@ -33,8 +33,8 @@
         </button>
     </form>
 @else
-    <span title="Hanya admin dan pembuat surat yang dapat mengubah"
-        class="grid size-8 place-items-center rounded-lg text-zinc-300">
+    <span title="Hanya administrator yang dapat mengubah atau menghapus surat"
+        class="grid size-8 cursor-not-allowed place-items-center rounded-lg text-zinc-300">
         <x-icon name="lock" class="size-4" />
     </span>
 @endif

@@ -40,6 +40,18 @@ class OutgoingLetterTest extends TestCase
         ], $attributes));
     }
 
+    /**
+     * Administrator: satu-satunya peran yang boleh CRUD surat keluar.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function adminUser(array $attributes = []): User
+    {
+        return User::factory()->admin()->create(array_merge([
+            'name' => 'Administrator',
+        ], $attributes));
+    }
+
     public function test_guests_are_redirected_to_the_login_screen(): void
     {
         $this->get('/surat-keluar')->assertRedirect(route('login'));
@@ -48,7 +60,8 @@ class OutgoingLetterTest extends TestCase
 
     public function test_the_outgoing_letter_table_is_rendered_with_datatable_controls(): void
     {
-        $user = $this->bidangUser(['name' => 'Bidang PTK']);
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser(['name' => 'Bidang PTK']);
 
         OutgoingLetter::factory()->create([
             'user_id' => $user->id,
@@ -91,10 +104,12 @@ class OutgoingLetterTest extends TestCase
 
     public function test_the_letter_number_is_composed_from_prefix_code_bidang_and_year(): void
     {
-        $user = $this->bidangUser(['kode_bidang' => '408.37.06']);
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser(['kode_bidang' => '408.37.06']);
 
         $this->actingAs($user)
             ->post('/surat-keluar', $this->payload([
+                'bidang_user_id' => $bidang->id,
                 'year' => 2026,
                 'month' => 2,
                 'code' => '05',
@@ -114,15 +129,16 @@ class OutgoingLetterTest extends TestCase
         ]);
     }
 
-    public function test_a_letter_can_be_created_and_takes_the_bidang_from_the_user(): void
+    public function test_a_letter_can_be_created_for_the_selected_bidang(): void
     {
-        $user = $this->bidangUser([
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser([
             'name' => 'Bidang Pendidik dan Tenaga Kependidikan (PTK)',
             'kode_bidang' => '408.37.06',
         ]);
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload())
+            ->post('/surat-keluar', $this->payload(['bidang_user_id' => $bidang->id]))
             ->assertRedirect(route('surat-keluar.index'))
             ->assertSessionHas('status');
 
@@ -147,10 +163,11 @@ class OutgoingLetterTest extends TestCase
 
     public function test_the_letter_prefix_is_required(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload(['letter_prefix' => '']))
+            ->post('/surat-keluar', $this->payload(['letter_prefix' => '', 'bidang_user_id' => $bidang->id]))
             ->assertSessionHasErrors('letter_prefix');
 
         $this->assertSame(0, OutgoingLetter::query()->count());
@@ -158,26 +175,28 @@ class OutgoingLetterTest extends TestCase
 
     public function test_the_letter_prefix_rejects_slashes_and_spaces(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload(['letter_prefix' => '400/3']))
+            ->post('/surat-keluar', $this->payload(['letter_prefix' => '400/3', 'bidang_user_id' => $bidang->id]))
             ->assertSessionHasErrors('letter_prefix');
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload(['letter_prefix' => '400 3']))
+            ->post('/surat-keluar', $this->payload(['letter_prefix' => '400 3', 'bidang_user_id' => $bidang->id]))
             ->assertSessionHasErrors('letter_prefix');
 
         $this->assertSame(0, OutgoingLetter::query()->count());
     }
 
-    public function test_a_user_without_kode_bidang_cannot_create_a_letter(): void
+    public function test_a_bidang_without_kode_bidang_cannot_be_chosen(): void
     {
-        $user = User::factory()->create(['kode_bidang' => null]);
+        $admin = $this->adminUser();
+        $withoutCode = User::factory()->create(['name' => 'Bidang Tanpa Kode', 'kode_bidang' => null]);
 
-        $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload())
-            ->assertSessionHasErrors('kode_bidang');
+        $this->actingAs($admin)
+            ->post('/surat-keluar', $this->payload(['bidang_user_id' => $withoutCode->id]))
+            ->assertSessionHasErrors('bidang_user_id');
 
         $this->assertSame(0, OutgoingLetter::query()->count());
     }
@@ -247,24 +266,26 @@ class OutgoingLetterTest extends TestCase
         $user = $this->bidangUser(['name' => 'Bidang PTK', 'kode_bidang' => '408.37.06']);
         $other = $this->bidangUser(['name' => 'Bidang SMP', 'kode_bidang' => '408.37.04']);
 
+        // Pengguna biasa tidak dapat menambah surat sama sekali (read only).
         $this->actingAs($user)
             ->post('/surat-keluar', $this->payload(['bidang_user_id' => $other->id]))
-            ->assertRedirect(route('surat-keluar.index'));
+            ->assertForbidden();
 
-        $this->assertDatabaseHas('outgoing_letters', [
-            'bidang' => 'Bidang PTK',
-            'kode_bidang' => '408.37.06',
-            'letter_number' => '421.2/0001/408.37.06/2026',
-        ]);
+        $this->assertSame(0, OutgoingLetter::query()->count());
     }
 
 
     public function test_the_subject_and_letter_date_are_required(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload(['subject' => '', 'letter_date' => '']))
+            ->post('/surat-keluar', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'subject' => '',
+                'letter_date' => '',
+            ]))
             ->assertSessionHasErrors(['subject', 'letter_date']);
 
         $this->assertSame(0, OutgoingLetter::query()->count());
@@ -272,11 +293,15 @@ class OutgoingLetterTest extends TestCase
 
     public function test_the_letter_date_may_be_in_the_future(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
         $futureDate = now()->addDays(30)->toDateString();
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload(['letter_date' => $futureDate]))
+            ->post('/surat-keluar', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'letter_date' => $futureDate,
+            ]))
             ->assertRedirect(route('surat-keluar.index'))
             ->assertSessionHasNoErrors();
 
@@ -287,7 +312,7 @@ class OutgoingLetterTest extends TestCase
 
     public function test_the_letter_date_can_be_updated_to_a_future_date(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
 
         $letter = OutgoingLetter::factory()->create([
             'user_id' => $user->id,
@@ -310,7 +335,8 @@ class OutgoingLetterTest extends TestCase
 
     public function test_a_used_code_and_sub_code_cannot_be_used_again_in_the_same_year(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         OutgoingLetter::factory()->create([
             'user_id' => $user->id,
@@ -321,7 +347,10 @@ class OutgoingLetterTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload(['letter_prefix' => 'SK-002']))
+            ->post('/surat-keluar', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'letter_prefix' => 'SK-002',
+            ]))
             ->assertSessionHasErrors('sub_code');
 
         $this->assertSame(1, OutgoingLetter::query()->count());
@@ -329,7 +358,8 @@ class OutgoingLetterTest extends TestCase
 
     public function test_the_same_code_and_sub_code_can_be_used_in_another_year(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         OutgoingLetter::factory()->create([
             'user_id' => $user->id,
@@ -340,7 +370,7 @@ class OutgoingLetterTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload())
+            ->post('/surat-keluar', $this->payload(['bidang_user_id' => $bidang->id]))
             ->assertRedirect(route('surat-keluar.index'));
 
         $this->assertSame(2, OutgoingLetter::query()->count());
@@ -348,10 +378,15 @@ class OutgoingLetterTest extends TestCase
 
     public function test_the_code_must_belong_to_the_selected_month(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         $this->actingAs($user)
-            ->post('/surat-keluar', $this->payload(['month' => 1, 'code' => '05']))
+            ->post('/surat-keluar', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'month' => 1,
+                'code' => '05',
+            ]))
             ->assertSessionHasErrors('code');
 
         $this->assertSame(0, OutgoingLetter::query()->count());
@@ -374,9 +409,9 @@ class OutgoingLetterTest extends TestCase
         $this->assertSame(12, OutgoingLetter::monthForCode('59'));
     }
 
-    public function test_the_creator_can_update_the_letter_prefix(): void
+    public function test_an_administrator_can_update_the_letter_prefix(): void
     {
-        $user = $this->bidangUser(['name' => 'Bidang SD', 'kode_bidang' => '408.37.04']);
+        $user = $this->adminUser();
 
         $letter = OutgoingLetter::factory()->create([
             'user_id' => $user->id,
@@ -450,12 +485,21 @@ class OutgoingLetterTest extends TestCase
         ]);
     }
 
-    public function test_another_bidang_cannot_update_or_delete_the_letter(): void
+    public function test_a_non_administrator_cannot_update_or_delete_the_letter(): void
     {
         $creator = User::factory()->create(['name' => 'Bidang PTK']);
         $other = User::factory()->create(['name' => 'Bidang SMP']);
 
         $letter = OutgoingLetter::factory()->create(['user_id' => $creator->id]);
+
+        // Pembuat surat pun tidak lagi bisa mengubah/menghapus.
+        $this->actingAs($creator)
+            ->put("/surat-keluar/{$letter->id}", ['letter_prefix' => 'SK-CREATOR'])
+            ->assertForbidden();
+
+        $this->actingAs($creator)
+            ->delete("/surat-keluar/{$letter->id}")
+            ->assertForbidden();
 
         $this->actingAs($other)
             ->put("/surat-keluar/{$letter->id}", ['letter_prefix' => 'SK-OTHER'])
@@ -468,33 +512,35 @@ class OutgoingLetterTest extends TestCase
         $this->assertDatabaseHas('outgoing_letters', ['id' => $letter->id]);
     }
 
-    public function test_only_the_creator_and_admin_see_the_action_buttons(): void
+    public function test_only_administrators_see_the_action_buttons(): void
     {
         $creator = User::factory()->create(['name' => 'Bidang PTK']);
-        $other = User::factory()->create(['name' => 'Bidang SMP']);
 
         $letter = OutgoingLetter::factory()->create(['user_id' => $creator->id]);
 
         $this->actingAs($creator)
             ->get('/surat-keluar')
-            ->assertSee('data-outgoing-edit="'.$letter->id.'"', escape: false);
-
-        $this->actingAs($other)
-            ->get('/surat-keluar')
+            ->assertOk()
             ->assertDontSee('data-outgoing-edit="'.$letter->id.'"', escape: false)
-            ->assertSee('Hanya admin dan pembuat surat yang dapat mengubah');
+            ->assertDontSee('data-confirm-delete', escape: false)
+            ->assertDontSee('data-outgoing-modal', escape: false)
+            ->assertDontSee('data-outgoing-open="create"', escape: false)
+            ->assertSee('Anda hanya dapat melihat dan mencari surat keluar.')
+            ->assertSee('Hanya administrator yang dapat mengubah atau menghapus surat');
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs($this->adminUser())
             ->get('/surat-keluar')
-            ->assertSee('data-outgoing-edit="'.$letter->id.'"', escape: false);
+            ->assertSee('data-outgoing-edit="'.$letter->id.'"', escape: false)
+            ->assertSee('data-confirm-delete', escape: false)
+            ->assertSee('data-outgoing-open="create"', escape: false);
     }
 
-    public function test_the_creator_can_delete_the_letter(): void
+    public function test_an_administrator_can_delete_the_letter(): void
     {
-        $creator = User::factory()->create();
-        $letter = OutgoingLetter::factory()->create(['user_id' => $creator->id]);
+        $admin = $this->adminUser();
+        $letter = OutgoingLetter::factory()->create();
 
-        $this->actingAs($creator)
+        $this->actingAs($admin)
             ->delete("/surat-keluar/{$letter->id}")
             ->assertRedirect(route('surat-keluar.index'))
             ->assertSessionHas('status');

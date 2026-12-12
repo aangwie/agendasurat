@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\OutgoingLetter;
+use App\Models\SkKadisLetter;
+use App\Models\TaskLetter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -162,5 +165,86 @@ class AdminAccessTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_the_sk_kadis_menu_is_hidden_for_non_admin_users(): void
+    {
+        $user = User::factory()->create(['is_admin' => false]);
+
+        $content = $this->actingAs($user)
+            ->get('/dashboard')
+            ->assertOk()
+            ->getContent();
+
+        // Menu surat lain tetap tampil.
+        $this->assertStringContainsString('data-label="Surat Masuk"', $content);
+        $this->assertStringContainsString('data-label="Surat Keluar"', $content);
+        $this->assertStringContainsString('data-label="Surat Tugas"', $content);
+
+        // Menu SK Kadis disembunyikan dari selain administrator.
+        $this->assertStringNotContainsString('data-label="SK Kadis"', $content);
+        $this->assertStringNotContainsString(route('sk-kadis.index'), $content);
+    }
+
+    public function test_the_sk_kadis_menu_is_visible_for_admin_users(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('data-label="SK Kadis"', escape: false);
+    }
+
+    /**
+     * Rute CRUD arsip surat bernomor (surat keluar, surat tugas, SK Kadis).
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private function letterWriteRoutes(): array
+    {
+        return [
+            ['post', 'surat-keluar.store'],
+            ['put', 'surat-keluar.update'],
+            ['delete', 'surat-keluar.destroy'],
+            ['post', 'surat-tugas.store'],
+            ['put', 'surat-tugas.update'],
+            ['delete', 'surat-tugas.destroy'],
+            ['post', 'sk-kadis.store'],
+            ['put', 'sk-kadis.update'],
+            ['delete', 'sk-kadis.destroy'],
+        ];
+    }
+
+    public function test_non_admin_users_cannot_write_numbered_letters(): void
+    {
+        $user = User::factory()->create(['is_admin' => false]);
+
+        $letters = [
+            'outgoingLetter' => OutgoingLetter::factory()->create(['user_id' => $user->id]),
+            'taskLetter' => TaskLetter::factory()->create(['user_id' => $user->id]),
+            'skKadisLetter' => SkKadisLetter::factory()->create(['user_id' => $user->id]),
+        ];
+
+        foreach ($this->letterWriteRoutes() as [$method, $route]) {
+            $parameters = str_contains($route, '.update') || str_contains($route, '.destroy')
+                ? $letters
+                : [];
+
+            $this->actingAs($user)
+                ->{$method}(route($route, $parameters))
+                ->assertForbidden();
+        }
+
+        foreach ($letters as $letter) {
+            $this->assertDatabaseHas($letter->getTable(), ['id' => $letter->id]);
+        }
+    }
+
+    public function test_non_admin_users_can_read_numbered_letters(): void
+    {
+        $user = User::factory()->create(['is_admin' => false]);
+
+        foreach (['surat-keluar.index', 'surat-tugas.index', 'sk-kadis.index'] as $route) {
+            $this->actingAs($user)->get(route($route))->assertOk();
+        }
     }
 }

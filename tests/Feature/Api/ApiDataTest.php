@@ -105,9 +105,9 @@ class ApiDataTest extends TestCase
             ->assertJsonStructure(['data' => ['dispositions', 'attachment', 'created_at_label']]);
     }
 
-    public function test_a_manager_can_create_an_incoming_letter(): void
+    public function test_an_administrator_can_create_an_incoming_letter(): void
     {
-        $manager = User::factory()->create(['kode_bidang' => IncomingLetter::MANAGER_KODE_BIDANG]);
+        $manager = User::factory()->admin()->create(['kode_bidang' => IncomingLetter::MANAGER_KODE_BIDANG]);
 
         $response = $this->withToken($this->tokenFor($manager))
             ->postJson('/api/v1/surat-masuk', [

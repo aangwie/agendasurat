@@ -28,6 +28,8 @@ class SkKadisLetterTest extends TestCase
     }
 
     /**
+     * Akun bidang beserta kode bidang, seperti akun hasil BidangUserSeeder.
+     *
      * @param  array<string, mixed>  $attributes
      */
     private function bidangUser(array $attributes = []): User
@@ -35,6 +37,18 @@ class SkKadisLetterTest extends TestCase
         return User::factory()->create(array_merge([
             'name' => 'Bidang PTK',
             'kode_bidang' => '408.37.06',
+        ], $attributes));
+    }
+
+    /**
+     * Administrator: satu-satunya peran yang boleh CRUD SK Kadis.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function adminUser(array $attributes = []): User
+    {
+        return User::factory()->admin()->create(array_merge([
+            'name' => 'Administrator',
         ], $attributes));
     }
 
@@ -46,7 +60,8 @@ class SkKadisLetterTest extends TestCase
 
     public function test_the_sk_kadis_table_is_rendered_with_datatable_controls(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser(['name' => 'Bidang PTK']);
 
         SkKadisLetter::factory()->create([
             'user_id' => $user->id,
@@ -65,125 +80,125 @@ class SkKadisLetterTest extends TestCase
         $this->actingAs($user)
             ->get('/sk-kadis')
             ->assertOk()
+            ->assertSee('Tahun')
+            ->assertSee('Bulan')
+            ->assertSee('Subkode')
             ->assertSee('Nomor SK Kadis')
+            ->assertSee('Perihal')
+            ->assertSee('Tanggal Surat')
             ->assertSee('421.2/0100/408.37.06/2026')
             ->assertSee('Keputusan Kepala Dinas')
             ->assertSee('12 Agustus 2026')
+            ->assertSee('Bidang PTK')
+            ->assertSee('data-table-search', escape: false)
+            ->assertSee('10 data')
             ->assertSee('data-sk-kadis-modal', escape: false)
+            ->assertSee('name="letter_prefix"', escape: false)
             ->assertSee('data-sk-kadis-number-preview', escape: false)
+            ->assertSee('name="subject"', escape: false)
+            ->assertSee('name="letter_date"', escape: false)
+            ->assertSee('data-date-display="sk-kadis-letter-date-preview"', escape: false)
             ->assertSee('data-sk-kadis-edit', escape: false)
             ->assertSee('data-confirm-delete', escape: false);
     }
 
-    public function test_the_letter_number_uses_the_month_number_and_zero_padded_sub_code(): void
+    public function test_the_letter_number_is_composed_from_prefix_code_bidang_and_year(): void
     {
-        $user = $this->bidangUser(['kode_bidang' => '408.37.06']);
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser(['kode_bidang' => '408.37.06']);
 
         $this->actingAs($user)
             ->post('/sk-kadis', $this->payload([
+                'bidang_user_id' => $bidang->id,
                 'year' => 2026,
                 'month' => 2,
                 'code' => '02',
-                'sub_code' => '05',
+                'sub_code' => '56',
                 'letter_prefix' => '400.3.5',
             ]))
-            ->assertRedirect(route('sk-kadis.index'))
-            ->assertSessionHasNoErrors();
-
-        $this->assertDatabaseHas('sk_kadis_letters', [
-            'user_id' => $user->id,
-            'letter_prefix' => '400.3.5',
-            'code' => '02',
-            'sub_code' => '05',
-            'kode_bidang' => '408.37.06',
-            'letter_number' => '400.3.5/0205/408.37.06/2026',
-        ]);
-    }
-
-    public function test_the_sub_code_may_start_at_zero(): void
-    {
-        $user = $this->bidangUser();
-
-        $this->actingAs($user)
-            ->post('/sk-kadis', $this->payload(['sub_code' => '00']))
-            ->assertRedirect(route('sk-kadis.index'));
-
-        $this->assertDatabaseHas('sk_kadis_letters', [
-            'code' => '01',
-            'sub_code' => '00',
-            'letter_number' => '421.2/0100/408.37.06/2026',
-        ]);
-    }
-
-    public function test_the_code_must_match_the_selected_month(): void
-    {
-        $user = $this->bidangUser();
-
-        $this->actingAs($user)
-            ->post('/sk-kadis', $this->payload(['month' => 1, 'code' => '02']))
-            ->assertSessionHasErrors('code');
-
-        $this->actingAs($user)
-            ->post('/sk-kadis', $this->payload(['month' => 2, 'code' => '02', 'sub_code' => '01']))
-            ->assertRedirect(route('sk-kadis.index'));
-
-        $this->assertSame(1, SkKadisLetter::query()->count());
-    }
-
-    public function test_each_month_uses_its_own_code(): void
-    {
-        $this->assertSame(['01'], SkKadisLetter::codesForMonth(1));
-        $this->assertSame(['02'], SkKadisLetter::codesForMonth(2));
-        $this->assertSame(['12'], SkKadisLetter::codesForMonth(12));
-
-        $this->assertSame(SkKadisLetter::allCodes(), [
-            '01', '02', '03', '04', '05', '06',
-            '07', '08', '09', '10', '11', '12',
-        ]);
-
-        $this->assertSame(1, SkKadisLetter::monthForCode('01'));
-        $this->assertSame(12, SkKadisLetter::monthForCode('12'));
-        $this->assertSame(0, SkKadisLetter::monthForCode('00'));
-        $this->assertSame(0, SkKadisLetter::monthForCode('99'));
-
-        $this->assertCount(100, SkKadisLetter::allSubCodes());
-        $this->assertSame('00', SkKadisLetter::allSubCodes()[0]);
-        $this->assertSame('99', SkKadisLetter::allSubCodes()[99]);
-    }
-
-    public function test_a_used_code_and_sub_code_cannot_be_used_again_in_the_same_year(): void
-    {
-        $user = $this->bidangUser();
-
-        SkKadisLetter::factory()->create([
-            'user_id' => $user->id,
-            'year' => 2026,
-            'month' => 1,
-            'code' => '01',
-            'sub_code' => '00',
-        ]);
-
-        $this->actingAs($user)
-            ->post('/sk-kadis', $this->payload())
-            ->assertSessionHasErrors('sub_code');
-
-        $this->assertSame(1, SkKadisLetter::query()->count());
-    }
-
-    public function test_a_letter_can_be_created_and_takes_the_bidang_from_the_user(): void
-    {
-        $user = $this->bidangUser(['name' => 'Bidang Pendidik dan Tenaga Kependidikan (PTK)']);
-
-        $this->actingAs($user)
-            ->post('/sk-kadis', $this->payload())
             ->assertRedirect(route('sk-kadis.index'))
             ->assertSessionHas('status');
 
         $this->assertDatabaseHas('sk_kadis_letters', [
             'user_id' => $user->id,
-            'bidang' => 'Bidang Pendidik dan Tenaga Kependidikan (PTK)',
+            'letter_prefix' => '400.3.5',
+            'code' => '02',
+            'sub_code' => '56',
+            'kode_bidang' => '408.37.06',
+            'letter_number' => '400.3.5/0256/408.37.06/2026',
+        ]);
+    }
+
+    public function test_a_letter_can_be_created_for_the_selected_bidang(): void
+    {
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser([
+            'name' => 'Bidang Pendidik dan Tenaga Kependidikan (PTK)',
             'kode_bidang' => '408.37.06',
         ]);
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload(['bidang_user_id' => $bidang->id]))
+            ->assertRedirect(route('sk-kadis.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('sk_kadis_letters', [
+            'user_id' => $user->id,
+            'year' => 2026,
+            'month' => 1,
+            'code' => '01',
+            'sub_code' => '00',
+            'letter_prefix' => '421.2',
+            'kode_bidang' => '408.37.06',
+            'letter_number' => '421.2/0100/408.37.06/2026',
+            'subject' => 'Keputusan Kepala Dinas',
+            'bidang' => 'Bidang Pendidik dan Tenaga Kependidikan (PTK)',
+        ]);
+
+        $letter = SkKadisLetter::query()->firstOrFail();
+
+        $this->assertSame('2026-01-12', $letter->letter_date->toDateString());
+        $this->assertSame('12 Januari 2026', $letter->letterDateLabel());
+    }
+
+    public function test_the_letter_prefix_is_required(): void
+    {
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload(['letter_prefix' => '', 'bidang_user_id' => $bidang->id]))
+            ->assertSessionHasErrors('letter_prefix');
+
+        $this->assertSame(0, SkKadisLetter::query()->count());
+    }
+
+    public function test_the_letter_prefix_rejects_slashes_and_spaces(): void
+    {
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload(['letter_prefix' => '400/3', 'bidang_user_id' => $bidang->id]))
+            ->assertSessionHasErrors('letter_prefix');
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload(['letter_prefix' => '400 3', 'bidang_user_id' => $bidang->id]))
+            ->assertSessionHasErrors('letter_prefix');
+
+        $this->assertSame(0, SkKadisLetter::query()->count());
+    }
+
+    public function test_a_bidang_without_kode_bidang_cannot_be_chosen(): void
+    {
+        $admin = $this->adminUser();
+        $withoutCode = User::factory()->create(['name' => 'Bidang Tanpa Kode', 'kode_bidang' => null]);
+
+        $this->actingAs($admin)
+            ->post('/sk-kadis', $this->payload(['bidang_user_id' => $withoutCode->id]))
+            ->assertSessionHasErrors('bidang_user_id');
+
+        $this->assertSame(0, SkKadisLetter::query()->count());
     }
 
     public function test_an_administrator_can_choose_the_bidang_of_the_letter(): void
@@ -199,14 +214,203 @@ class SkKadisLetterTest extends TestCase
         $this->assertDatabaseHas('sk_kadis_letters', [
             'user_id' => $admin->id,
             'kode_bidang' => '408.37.04',
-            'bidang' => 'Bidang SMP',
             'letter_number' => '421.2/0100/408.37.04/2026',
+            'bidang' => 'Bidang SMP',
         ]);
     }
 
-    public function test_the_creator_can_update_and_delete_the_letter(): void
+    public function test_an_administrator_must_choose_a_bidang_when_creating_a_letter(): void
     {
-        $user = $this->bidangUser();
+        $admin = User::factory()->admin()->create();
+        $this->bidangUser();
+
+        $this->actingAs($admin)
+            ->post('/sk-kadis', $this->payload())
+            ->assertSessionHasErrors('bidang_user_id');
+
+        $this->assertSame(0, SkKadisLetter::query()->count());
+    }
+
+    public function test_an_administrator_cannot_choose_a_bidang_without_kode_bidang(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $withoutCode = User::factory()->create(['name' => 'Bidang Tanpa Kode', 'kode_bidang' => null]);
+
+        $this->actingAs($admin)
+            ->post('/sk-kadis', $this->payload(['bidang_user_id' => $withoutCode->id]))
+            ->assertSessionHasErrors('bidang_user_id');
+
+        $this->assertSame(0, SkKadisLetter::query()->count());
+    }
+
+    public function test_the_bidang_picker_is_only_available_to_administrators(): void
+    {
+        $bidang = $this->bidangUser(['name' => 'Bidang PTK', 'kode_bidang' => '408.37.06']);
+
+        $this->actingAs($bidang)
+            ->get('/sk-kadis')
+            ->assertOk()
+            ->assertDontSee('data-sk-kadis-bidang-select', escape: false);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/sk-kadis')
+            ->assertOk()
+            ->assertSee('data-sk-kadis-bidang-select', escape: false)
+            ->assertSee('name="bidang_user_id"', escape: false)
+            ->assertSee('data-kode-bidang="408.37.06"', escape: false)
+            ->assertSee('Bidang PTK');
+    }
+
+    public function test_a_non_administrator_cannot_choose_another_bidang(): void
+    {
+        $user = $this->bidangUser(['name' => 'Bidang PTK', 'kode_bidang' => '408.37.06']);
+        $other = $this->bidangUser(['name' => 'Bidang SMP', 'kode_bidang' => '408.37.04']);
+
+        // Pengguna biasa tidak dapat menambah surat sama sekali (read only).
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload(['bidang_user_id' => $other->id]))
+            ->assertForbidden();
+
+        $this->assertSame(0, SkKadisLetter::query()->count());
+    }
+
+    public function test_the_subject_and_letter_date_are_required(): void
+    {
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'subject' => '',
+                'letter_date' => '',
+            ]))
+            ->assertSessionHasErrors(['subject', 'letter_date']);
+
+        $this->assertSame(0, SkKadisLetter::query()->count());
+    }
+
+    public function test_the_letter_date_may_be_in_the_future(): void
+    {
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
+        $futureDate = now()->addDays(30)->toDateString();
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'letter_date' => $futureDate,
+            ]))
+            ->assertRedirect(route('sk-kadis.index'))
+            ->assertSessionHasNoErrors();
+
+        $letter = SkKadisLetter::query()->firstOrFail();
+
+        $this->assertSame($futureDate, $letter->letter_date->toDateString());
+    }
+
+    public function test_the_letter_date_can_be_updated_to_a_future_date(): void
+    {
+        $user = $this->adminUser();
+
+        $letter = SkKadisLetter::factory()->create([
+            'user_id' => $user->id,
+            'letter_date' => now()->toDateString(),
+        ]);
+
+        $futureDate = now()->addMonths(2)->toDateString();
+
+        $this->actingAs($user)
+            ->put("/sk-kadis/{$letter->id}", [
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Keputusan Untuk Diterbitkan Nanti',
+                'letter_date' => $futureDate,
+            ])
+            ->assertRedirect(route('sk-kadis.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($futureDate, $letter->fresh()->letter_date->toDateString());
+    }
+
+    public function test_a_used_code_and_sub_code_cannot_be_used_again_in_the_same_year(): void
+    {
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
+
+        SkKadisLetter::factory()->create([
+            'user_id' => $user->id,
+            'year' => 2026,
+            'month' => 1,
+            'code' => '01',
+            'sub_code' => '00',
+        ]);
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'letter_prefix' => 'SK-002',
+            ]))
+            ->assertSessionHasErrors('sub_code');
+
+        $this->assertSame(1, SkKadisLetter::query()->count());
+    }
+
+    public function test_the_same_code_and_sub_code_can_be_used_in_another_year(): void
+    {
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
+
+        SkKadisLetter::factory()->create([
+            'user_id' => $user->id,
+            'year' => 2025,
+            'month' => 1,
+            'code' => '01',
+            'sub_code' => '00',
+        ]);
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload(['bidang_user_id' => $bidang->id]))
+            ->assertRedirect(route('sk-kadis.index'));
+
+        $this->assertSame(2, SkKadisLetter::query()->count());
+    }
+
+    public function test_the_code_must_belong_to_the_selected_month(): void
+    {
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
+
+        $this->actingAs($user)
+            ->post('/sk-kadis', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'month' => 1,
+                'code' => '05',
+            ]))
+            ->assertSessionHasErrors('code');
+
+        $this->assertSame(0, SkKadisLetter::query()->count());
+    }
+
+    public function test_each_month_uses_its_own_code(): void
+    {
+        // Kode SK Kadis sama dengan nomor bulan: Januari "01" s.d. Desember "12".
+        $this->assertSame(['01'], SkKadisLetter::codesForMonth(1));
+        $this->assertSame(['02'], SkKadisLetter::codesForMonth(2));
+        $this->assertSame(['12'], SkKadisLetter::codesForMonth(12));
+
+        $this->assertCount(12, SkKadisLetter::allCodes());
+        $this->assertSame('01', SkKadisLetter::allCodes()[0]);
+        $this->assertSame('12', SkKadisLetter::allCodes()[11]);
+
+        $this->assertSame(1, SkKadisLetter::monthForCode('01'));
+        $this->assertSame(2, SkKadisLetter::monthForCode('02'));
+        $this->assertSame(12, SkKadisLetter::monthForCode('12'));
+        $this->assertSame(0, SkKadisLetter::monthForCode('00'));
+    }
+
+    public function test_an_administrator_can_update_the_letter_prefix(): void
+    {
+        $user = $this->adminUser();
 
         $letter = SkKadisLetter::factory()->create([
             'user_id' => $user->id,
@@ -215,39 +419,86 @@ class SkKadisLetterTest extends TestCase
             'code' => '01',
             'sub_code' => '00',
             'letter_prefix' => '421.2',
-            'kode_bidang' => '408.37.06',
-            'letter_number' => '421.2/0100/408.37.06/2026',
-            'bidang' => 'Bidang PTK',
+            'kode_bidang' => '408.37.04',
+            'letter_number' => '421.2/0100/408.37.04/2026',
+            'subject' => 'Perihal Lama',
+            'bidang' => 'Bidang SD',
         ]);
 
         $this->actingAs($user)
             ->put("/sk-kadis/{$letter->id}", [
+                'year' => 2027,
+                'month' => 5,
+                'code' => '12',
+                'sub_code' => '99',
                 'letter_prefix' => '400.3.5',
-                'subject' => 'Perihal Baru',
+                'subject' => 'Keputusan Kepala Dinas',
+                'letter_date' => '2026-01-20',
+            ])
+            ->assertRedirect(route('sk-kadis.index'));
+
+        $this->assertDatabaseHas('sk_kadis_letters', [
+            'id' => $letter->id,
+            'year' => 2026,
+            'month' => 1,
+            'code' => '01',
+            'sub_code' => '00',
+            'letter_prefix' => '400.3.5',
+            'kode_bidang' => '408.37.04',
+            'letter_number' => '400.3.5/0100/408.37.04/2026',
+            'subject' => 'Keputusan Kepala Dinas',
+            'bidang' => 'Bidang SD',
+        ]);
+
+        $this->assertSame('2026-01-20', $letter->fresh()->letter_date->toDateString());
+    }
+
+    public function test_an_administrator_can_update_another_users_letter(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $letter = SkKadisLetter::factory()->create([
+            'letter_prefix' => '421.2',
+            'subject' => 'Perihal Lama',
+        ]);
+
+        $this->actingAs($admin)
+            ->put("/sk-kadis/{$letter->id}", [
+                'letter_prefix' => '400.1.2',
+                'subject' => 'Keputusan Kepala Dinas',
                 'letter_date' => '2026-02-03',
             ])
             ->assertRedirect(route('sk-kadis.index'));
 
         $this->assertDatabaseHas('sk_kadis_letters', [
             'id' => $letter->id,
-            'letter_prefix' => '400.3.5',
-            'letter_number' => '400.3.5/0100/408.37.06/2026',
-            'subject' => 'Perihal Baru',
+            'letter_prefix' => '400.1.2',
+            'kode_bidang' => $letter->kode_bidang,
+            'letter_number' => SkKadisLetter::composeNumber(
+                '400.1.2',
+                $letter->code,
+                $letter->sub_code,
+                (string) $letter->kode_bidang,
+                (int) $letter->year,
+            ),
+            'subject' => 'Keputusan Kepala Dinas',
         ]);
-
-        $this->actingAs($user)
-            ->delete("/sk-kadis/{$letter->id}")
-            ->assertRedirect(route('sk-kadis.index'));
-
-        $this->assertDatabaseMissing('sk_kadis_letters', ['id' => $letter->id]);
     }
 
-    public function test_another_bidang_cannot_update_or_delete_the_letter(): void
+    public function test_a_non_administrator_cannot_update_or_delete_the_letter(): void
     {
         $creator = User::factory()->create(['name' => 'Bidang PTK']);
         $other = User::factory()->create(['name' => 'Bidang SMP']);
 
         $letter = SkKadisLetter::factory()->create(['user_id' => $creator->id]);
+
+        // Pembuat surat pun tidak lagi bisa mengubah/menghapus.
+        $this->actingAs($creator)
+            ->put("/sk-kadis/{$letter->id}", ['letter_prefix' => 'SK-CREATOR'])
+            ->assertForbidden();
+
+        $this->actingAs($creator)
+            ->delete("/sk-kadis/{$letter->id}")
+            ->assertForbidden();
 
         $this->actingAs($other)
             ->put("/sk-kadis/{$letter->id}", ['letter_prefix' => 'SK-OTHER'])
@@ -258,6 +509,114 @@ class SkKadisLetterTest extends TestCase
             ->assertForbidden();
 
         $this->assertDatabaseHas('sk_kadis_letters', ['id' => $letter->id]);
+    }
+
+    public function test_only_administrators_see_the_action_buttons(): void
+    {
+        $creator = User::factory()->create(['name' => 'Bidang PTK']);
+
+        $letter = SkKadisLetter::factory()->create(['user_id' => $creator->id]);
+
+        $this->actingAs($creator)
+            ->get('/sk-kadis')
+            ->assertOk()
+            ->assertDontSee('data-sk-kadis-edit="'.$letter->id.'"', escape: false)
+            ->assertDontSee('data-confirm-delete', escape: false)
+            ->assertDontSee('data-sk-kadis-modal', escape: false)
+            ->assertDontSee('data-sk-kadis-open="create"', escape: false)
+            ->assertSee('Anda hanya dapat melihat dan mencari SK Kadis.')
+            ->assertSee('Hanya administrator yang dapat mengubah atau menghapus surat');
+
+        $this->actingAs($this->adminUser())
+            ->get('/sk-kadis')
+            ->assertSee('data-sk-kadis-edit="'.$letter->id.'"', escape: false)
+            ->assertSee('data-confirm-delete', escape: false)
+            ->assertSee('data-sk-kadis-open="create"', escape: false);
+    }
+
+    public function test_an_administrator_can_delete_the_letter(): void
+    {
+        $admin = $this->adminUser();
+        $letter = SkKadisLetter::factory()->create();
+
+        $this->actingAs($admin)
+            ->delete("/sk-kadis/{$letter->id}")
+            ->assertRedirect(route('sk-kadis.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseMissing('sk_kadis_letters', ['id' => $letter->id]);
+    }
+
+    public function test_search_filters_by_letter_number_prefix_bidang_and_creator(): void
+    {
+        $first = $this->bidangUser(['name' => 'Bidang PTK', 'kode_bidang' => '408.37.06']);
+        $second = $this->bidangUser(['name' => 'Bidang SD', 'kode_bidang' => '408.37.04']);
+
+        SkKadisLetter::factory()->create([
+            'user_id' => $first->id,
+            'year' => 2026,
+            'month' => 1,
+            'code' => '01',
+            'sub_code' => '00',
+            'letter_prefix' => '421.2',
+            'kode_bidang' => '408.37.06',
+            'letter_number' => '421.2/0100/408.37.06/2026',
+            'subject' => 'Keputusan Kepala Dinas',
+            'bidang' => 'Bidang PTK',
+        ]);
+
+        SkKadisLetter::factory()->create([
+            'user_id' => $second->id,
+            'year' => 2026,
+            'month' => 2,
+            'code' => '05',
+            'sub_code' => '01',
+            'letter_prefix' => '400.3.5',
+            'kode_bidang' => '408.37.04',
+            'letter_number' => '400.3.5/0501/408.37.04/2026',
+            'subject' => 'Laporan Kegiatan Sekolah',
+            'bidang' => 'Bidang SD',
+        ]);
+
+        $this->actingAs($first)->get('/sk-kadis?q=PTK')
+            ->assertOk()
+            ->assertSee('421.2/0100/408.37.06/2026')
+            ->assertDontSee('400.3.5/0501/408.37.04/2026');
+
+        $this->actingAs($first)->get('/sk-kadis?q=400.3.5')
+            ->assertOk()
+            ->assertSee('400.3.5/0501/408.37.04/2026')
+            ->assertDontSee('421.2/0100/408.37.06/2026');
+
+        $this->actingAs($first)->get('/sk-kadis?q=Kegiatan')
+            ->assertOk()
+            ->assertSee('400.3.5/0501/408.37.04/2026')
+            ->assertDontSee('421.2/0100/408.37.06/2026');
+    }
+
+    public function test_pagination_slices_the_dataset_with_a_minimum_of_ten_rows(): void
+    {
+        $user = $this->bidangUser();
+
+        foreach (range(0, 11) as $index) {
+            $month = 1 + ($index % 6);
+
+            SkKadisLetter::factory()->create([
+                'user_id' => $user->id,
+                'year' => 2026 + intdiv($index, 6),
+                'month' => $month,
+                'code' => SkKadisLetter::codesForMonth($month)[0],
+                'sub_code' => str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT),
+            ]);
+        }
+
+        $first = $this->actingAs($user)->get('/sk-kadis');
+        $first->assertOk()->assertSee('1–10');
+        $this->assertSame(10, substr_count($first->getContent(), 'data-row'));
+
+        $second = $this->actingAs($user)->get('/sk-kadis?page=2');
+        $second->assertOk();
+        $this->assertSame(2, substr_count($second->getContent(), 'data-row'));
     }
 
     public function test_ajax_requests_only_return_the_table_partial(): void

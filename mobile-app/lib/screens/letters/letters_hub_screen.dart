@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/state/app_scope.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_card.dart';
 import '../../models/numbered_letter.dart';
@@ -14,6 +15,9 @@ class LettersHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // SK Kadis hanya untuk administrator (sama seperti menu web).
+    final isAdmin = AppScope.of(context).session.user?.isAdmin ?? false;
+
     final modules = <_ModuleEntry>[
       const _ModuleEntry(
         title: 'Surat Masuk',
@@ -38,6 +42,7 @@ class LettersHubScreen extends StatelessWidget {
         description: 'Keputusan kepala dinas',
         icon: Icons.gavel_rounded,
         accent: AppColors.violet600,
+        adminOnly: true,
       ),
       const _ModuleEntry(
         title: 'Klasifikasi',
@@ -53,6 +58,11 @@ class LettersHubScreen extends StatelessWidget {
       ),
     ];
 
+    final visibleModules = <_ModuleEntry>[
+      for (final module in modules)
+        if (!module.adminOnly || isAdmin) module,
+    ];
+
     return Scaffold(
       appBar: AppBar(title: const Text('Manajemen Surat')),
       body: SafeArea(
@@ -64,9 +74,9 @@ class LettersHubScreen extends StatelessWidget {
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
           ),
-          itemCount: modules.length,
+          itemCount: visibleModules.length,
           itemBuilder: (context, index) {
-            final module = modules[index];
+            final module = visibleModules[index];
 
             return AppCard(
               padding: const EdgeInsets.all(14),
@@ -133,10 +143,14 @@ class _ModuleEntry {
     required this.description,
     required this.icon,
     required this.accent,
+    this.adminOnly = false,
   });
 
   final String title;
   final String description;
   final IconData icon;
   final Color accent;
+
+  /// Menu yang hanya ditampilkan untuk administrator.
+  final bool adminOnly;
 }

@@ -32,13 +32,16 @@ class IncomingLetterTest extends TestCase
     }
 
     /**
-     * Akun Subbagian Umum dan Kepegawaian (408.37.01) yang boleh mencatat surat masuk.
+     * Akun administrator yang boleh mencatat surat masuk.
+     *
+     * Sejak pembatasan akses, hanya administrator yang dapat CRUD surat masuk;
+     * akun bidang lain (termasuk Subbagian Umum dan Kepegawaian) hanya membaca.
      *
      * @param  array<string, mixed>  $attributes
      */
     private function manager(array $attributes = []): User
     {
-        return User::factory()->create(array_merge([
+        return User::factory()->admin()->create(array_merge([
             'name' => 'Subbagian Umum dan Kepegawaian / Tata Usaha',
             'kode_bidang' => IncomingLetter::MANAGER_KODE_BIDANG,
         ], $attributes));
@@ -358,24 +361,33 @@ class IncomingLetterTest extends TestCase
         $this->assertDatabaseMissing('incoming_letters', ['id' => $letter->id]);
     }
 
-    public function test_only_the_subbagian_umum_account_and_admins_can_write(): void
+    public function test_only_administrators_can_write_incoming_letters(): void
     {
         $letter = IncomingLetter::create($this->payload());
 
-        // Akun bidang lain hanya boleh membaca: tambah/ubah/hapus ditolak.
-        $reader = $this->reader();
+        // Akun bidang lain (termasuk Subbagian Umum dan Kepegawaian) hanya boleh
+        // membaca: tambah/ubah/hapus ditolak.
+        $readers = [
+            $this->reader(),
+            User::factory()->create([
+                'name' => 'Subbagian Umum dan Kepegawaian',
+                'kode_bidang' => IncomingLetter::MANAGER_KODE_BIDANG,
+            ]),
+        ];
 
-        $this->actingAs($reader)
-            ->post('/surat-masuk', $this->payload(['agenda_number' => '1601']))
-            ->assertForbidden();
+        foreach ($readers as $reader) {
+            $this->actingAs($reader)
+                ->post('/surat-masuk', $this->payload(['agenda_number' => '1601']))
+                ->assertForbidden();
 
-        $this->actingAs($reader)
-            ->put("/surat-masuk/{$letter->id}", $this->payload(['sender' => 'Diubah Pembaca']))
-            ->assertForbidden();
+            $this->actingAs($reader)
+                ->put("/surat-masuk/{$letter->id}", $this->payload(['sender' => 'Diubah Pembaca']))
+                ->assertForbidden();
 
-        $this->actingAs($reader)
-            ->delete("/surat-masuk/{$letter->id}")
-            ->assertForbidden();
+            $this->actingAs($reader)
+                ->delete("/surat-masuk/{$letter->id}")
+                ->assertForbidden();
+        }
 
         $this->assertSame(1, IncomingLetter::query()->count());
         $this->assertDatabaseHas('incoming_letters', [

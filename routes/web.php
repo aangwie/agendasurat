@@ -104,7 +104,7 @@ Route::middleware('auth')->group(function () {
     Route::get('surat-masuk/{incomingLetter}/lampiran/pratinjau', [IncomingLetterController::class, 'previewAttachment'])
         ->name('surat-masuk.lampiran.pratinjau');
 
-    // Pencatatan surat masuk hanya untuk Subbag Umum & Kepegawaian dan admin.
+    // Pencatatan surat masuk hanya untuk administrator.
     Route::middleware('surat-masuk.manage')->group(function () {
         Route::post('surat-masuk', [IncomingLetterController::class, 'store'])->name('surat-masuk.store');
         Route::put('surat-masuk/{incomingLetter}', [IncomingLetterController::class, 'update'])->name('surat-masuk.update');
@@ -126,19 +126,26 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('surat-keluar', [OutgoingLetterController::class, 'index'])->name('surat-keluar.index');
-    Route::post('surat-keluar', [OutgoingLetterController::class, 'store'])->name('surat-keluar.store');
-    Route::put('surat-keluar/{outgoingLetter}', [OutgoingLetterController::class, 'update'])->name('surat-keluar.update');
-    Route::delete('surat-keluar/{outgoingLetter}', [OutgoingLetterController::class, 'destroy'])->name('surat-keluar.destroy');
 
     Route::get('surat-tugas', [TaskLetterController::class, 'index'])->name('surat-tugas.index');
-    Route::post('surat-tugas', [TaskLetterController::class, 'store'])->name('surat-tugas.store');
-    Route::put('surat-tugas/{taskLetter}', [TaskLetterController::class, 'update'])->name('surat-tugas.update');
-    Route::delete('surat-tugas/{taskLetter}', [TaskLetterController::class, 'destroy'])->name('surat-tugas.destroy');
 
     Route::get('sk-kadis', [SkKadisLetterController::class, 'index'])->name('sk-kadis.index');
-    Route::post('sk-kadis', [SkKadisLetterController::class, 'store'])->name('sk-kadis.store');
-    Route::put('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'update'])->name('sk-kadis.update');
-    Route::delete('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'destroy'])->name('sk-kadis.destroy');
+
+    // CRUD arsip surat bernomor hanya untuk administrator; pengguna lain
+    // hanya dapat melihat daftar (read only).
+    Route::middleware('admin')->group(function () {
+        Route::post('surat-keluar', [OutgoingLetterController::class, 'store'])->name('surat-keluar.store');
+        Route::put('surat-keluar/{outgoingLetter}', [OutgoingLetterController::class, 'update'])->name('surat-keluar.update');
+        Route::delete('surat-keluar/{outgoingLetter}', [OutgoingLetterController::class, 'destroy'])->name('surat-keluar.destroy');
+
+        Route::post('surat-tugas', [TaskLetterController::class, 'store'])->name('surat-tugas.store');
+        Route::put('surat-tugas/{taskLetter}', [TaskLetterController::class, 'update'])->name('surat-tugas.update');
+        Route::delete('surat-tugas/{taskLetter}', [TaskLetterController::class, 'destroy'])->name('surat-tugas.destroy');
+
+        Route::post('sk-kadis', [SkKadisLetterController::class, 'store'])->name('sk-kadis.store');
+        Route::put('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'update'])->name('sk-kadis.update');
+        Route::delete('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'destroy'])->name('sk-kadis.destroy');
+    });
 
     Route::get('agenda', [AgendaController::class, 'index'])->name('agenda.index');
     // Ketersediaan tempat/kendaraan untuk formulir (cek bentrok sebelum simpan).

@@ -133,8 +133,10 @@
                         <p class="mt-1 text-xs text-zinc-500">
                             @if ($search !== '')
                                 Tidak ada data yang cocok dengan “{{ $search }}”.
-                            @else
+                            @elseif ($canManage)
                                 Mulai catat surat tugas pertama Anda.
+                            @else
+                                Belum ada surat tugas yang tercatat.
                             @endif
                         </p>
 
@@ -144,7 +146,7 @@
                                 <x-icon name="x-mark" class="size-4" />
                                 Bersihkan pencarian
                             </a>
-                        @else
+                        @elseif ($canManage)
                             <button type="button" class="btn btn-primary mt-4" data-task-open="create">
                                 <x-icon name="plus" class="size-4" />
                                 Tambah Surat Tugas

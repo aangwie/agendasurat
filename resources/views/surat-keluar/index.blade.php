@@ -91,10 +91,18 @@
                     <button type="submit" class="btn btn-primary py-2.5">Cari</button>
                 </form>
 
-                <button type="button" data-outgoing-open="create" class="btn btn-primary">
-                    <x-icon name="plus" class="size-4" />
-                    Tambah Surat Keluar
-                </button>
+                @if ($canManage)
+                    <button type="button" data-outgoing-open="create" class="btn btn-primary">
+                        <x-icon name="plus" class="size-4" />
+                        Tambah Surat Keluar
+                    </button>
+                @else
+                    <p
+                        class="flex items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-600">
+                        <x-icon name="lock" class="mt-px size-3.5 shrink-0" />
+                        Anda hanya dapat melihat dan mencari surat keluar.
+                    </p>
+                @endif
             </div>
         </section>
 
@@ -106,6 +114,8 @@
             </div>
         </section>
 
-        @include('surat-keluar._form')
+        @if ($canManage)
+            @include('surat-keluar._form')
+        @endif
     </div>
 </x-layouts.app>

@@ -46,11 +46,15 @@ class IncomingLetterDispositionTest extends TestCase
     }
 
     /**
+     * Akun administrator yang boleh mengelola surat masuk.
+     *
+     * Sejak pembatasan akses, hanya administrator yang dapat CRUD dan disposisi.
+     *
      * @param  array<string, mixed>  $attributes
      */
     private function manager(array $attributes = []): User
     {
-        return User::factory()->create(array_merge([
+        return User::factory()->admin()->create(array_merge([
             'name' => 'Subbagian Umum dan Kepegawaian / Tata Usaha',
             'kode_bidang' => IncomingLetter::MANAGER_KODE_BIDANG,
             'phone' => '6281111111111',

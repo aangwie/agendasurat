@@ -23,7 +23,11 @@ class OutgoingLetterRequest extends FormRequest
             return false;
         }
 
-        return $letter === null || $letter->canBeManagedBy($user);
+        // Hanya administrator yang boleh menambah surat maupun mengubah surat
+        // milik siapa pun; pengguna lain bersifat hanya-baca.
+        return $letter === null
+            ? $user->canManageNumberedLetters()
+            : $letter->canBeManagedBy($user);
     }
 
     /**

@@ -40,6 +40,18 @@ class TaskLetterTest extends TestCase
         ], $attributes));
     }
 
+    /**
+     * Administrator: satu-satunya peran yang boleh CRUD surat tugas.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function adminUser(array $attributes = []): User
+    {
+        return User::factory()->admin()->create(array_merge([
+            'name' => 'Administrator',
+        ], $attributes));
+    }
+
     public function test_guests_are_redirected_to_the_login_screen(): void
     {
         $this->get('/surat-tugas')->assertRedirect(route('login'));
@@ -48,7 +60,8 @@ class TaskLetterTest extends TestCase
 
     public function test_the_task_letter_table_is_rendered_with_datatable_controls(): void
     {
-        $user = $this->bidangUser(['name' => 'Bidang PTK']);
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser(['name' => 'Bidang PTK']);
 
         TaskLetter::factory()->create([
             'user_id' => $user->id,
@@ -91,10 +104,12 @@ class TaskLetterTest extends TestCase
 
     public function test_the_letter_number_is_composed_from_prefix_code_bidang_and_year(): void
     {
-        $user = $this->bidangUser(['kode_bidang' => '408.37.06']);
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser(['kode_bidang' => '408.37.06']);
 
         $this->actingAs($user)
             ->post('/surat-tugas', $this->payload([
+                'bidang_user_id' => $bidang->id,
                 'year' => 2026,
                 'month' => 2,
                 'code' => '05',
@@ -114,15 +129,16 @@ class TaskLetterTest extends TestCase
         ]);
     }
 
-    public function test_a_letter_can_be_created_and_takes_the_bidang_from_the_user(): void
+    public function test_a_letter_can_be_created_for_the_selected_bidang(): void
     {
-        $user = $this->bidangUser([
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser([
             'name' => 'Bidang Pendidik dan Tenaga Kependidikan (PTK)',
             'kode_bidang' => '408.37.06',
         ]);
 
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload())
+            ->post('/surat-tugas', $this->payload(['bidang_user_id' => $bidang->id]))
             ->assertRedirect(route('surat-tugas.index'))
             ->assertSessionHas('status');
 
@@ -147,10 +163,11 @@ class TaskLetterTest extends TestCase
 
     public function test_the_letter_prefix_is_required(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload(['letter_prefix' => '']))
+            ->post('/surat-tugas', $this->payload(['letter_prefix' => '', 'bidang_user_id' => $bidang->id]))
             ->assertSessionHasErrors('letter_prefix');
 
         $this->assertSame(0, TaskLetter::query()->count());
@@ -158,26 +175,28 @@ class TaskLetterTest extends TestCase
 
     public function test_the_letter_prefix_rejects_slashes_and_spaces(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload(['letter_prefix' => '400/3']))
+            ->post('/surat-tugas', $this->payload(['letter_prefix' => '400/3', 'bidang_user_id' => $bidang->id]))
             ->assertSessionHasErrors('letter_prefix');
 
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload(['letter_prefix' => '400 3']))
+            ->post('/surat-tugas', $this->payload(['letter_prefix' => '400 3', 'bidang_user_id' => $bidang->id]))
             ->assertSessionHasErrors('letter_prefix');
 
         $this->assertSame(0, TaskLetter::query()->count());
     }
 
-    public function test_a_user_without_kode_bidang_cannot_create_a_letter(): void
+    public function test_a_bidang_without_kode_bidang_cannot_be_chosen(): void
     {
-        $user = User::factory()->create(['kode_bidang' => null]);
+        $admin = $this->adminUser();
+        $withoutCode = User::factory()->create(['name' => 'Bidang Tanpa Kode', 'kode_bidang' => null]);
 
-        $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload())
-            ->assertSessionHasErrors('kode_bidang');
+        $this->actingAs($admin)
+            ->post('/surat-tugas', $this->payload(['bidang_user_id' => $withoutCode->id]))
+            ->assertSessionHasErrors('bidang_user_id');
 
         $this->assertSame(0, TaskLetter::query()->count());
     }
@@ -247,23 +266,25 @@ class TaskLetterTest extends TestCase
         $user = $this->bidangUser(['name' => 'Bidang PTK', 'kode_bidang' => '408.37.06']);
         $other = $this->bidangUser(['name' => 'Bidang SMP', 'kode_bidang' => '408.37.04']);
 
+        // Pengguna biasa tidak dapat menambah surat sama sekali (read only).
         $this->actingAs($user)
             ->post('/surat-tugas', $this->payload(['bidang_user_id' => $other->id]))
-            ->assertRedirect(route('surat-tugas.index'));
+            ->assertForbidden();
 
-        $this->assertDatabaseHas('task_letters', [
-            'bidang' => 'Bidang PTK',
-            'kode_bidang' => '408.37.06',
-            'letter_number' => '421.2/0001/408.37.06/2026',
-        ]);
+        $this->assertSame(0, TaskLetter::query()->count());
     }
 
     public function test_the_subject_and_letter_date_are_required(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload(['subject' => '', 'letter_date' => '']))
+            ->post('/surat-tugas', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'subject' => '',
+                'letter_date' => '',
+            ]))
             ->assertSessionHasErrors(['subject', 'letter_date']);
 
         $this->assertSame(0, TaskLetter::query()->count());
@@ -271,11 +292,15 @@ class TaskLetterTest extends TestCase
 
     public function test_the_letter_date_may_be_in_the_future(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
         $futureDate = now()->addDays(30)->toDateString();
 
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload(['letter_date' => $futureDate]))
+            ->post('/surat-tugas', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'letter_date' => $futureDate,
+            ]))
             ->assertRedirect(route('surat-tugas.index'))
             ->assertSessionHasNoErrors();
 
@@ -286,7 +311,7 @@ class TaskLetterTest extends TestCase
 
     public function test_the_letter_date_can_be_updated_to_a_future_date(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
 
         $letter = TaskLetter::factory()->create([
             'user_id' => $user->id,
@@ -298,7 +323,7 @@ class TaskLetterTest extends TestCase
         $this->actingAs($user)
             ->put("/surat-tugas/{$letter->id}", [
                 'letter_prefix' => '400.3.5',
-                'subject' => 'Surat Untuk Diterbitkan Nanti',
+                'subject' => 'Penugasan Untuk Diterbitkan Nanti',
                 'letter_date' => $futureDate,
             ])
             ->assertRedirect(route('surat-tugas.index'))
@@ -309,7 +334,8 @@ class TaskLetterTest extends TestCase
 
     public function test_a_used_code_and_sub_code_cannot_be_used_again_in_the_same_year(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         TaskLetter::factory()->create([
             'user_id' => $user->id,
@@ -320,7 +346,10 @@ class TaskLetterTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload(['letter_prefix' => 'SK-002']))
+            ->post('/surat-tugas', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'letter_prefix' => 'SK-002',
+            ]))
             ->assertSessionHasErrors('sub_code');
 
         $this->assertSame(1, TaskLetter::query()->count());
@@ -328,7 +357,8 @@ class TaskLetterTest extends TestCase
 
     public function test_the_same_code_and_sub_code_can_be_used_in_another_year(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
         TaskLetter::factory()->create([
             'user_id' => $user->id,
@@ -339,7 +369,7 @@ class TaskLetterTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload())
+            ->post('/surat-tugas', $this->payload(['bidang_user_id' => $bidang->id]))
             ->assertRedirect(route('surat-tugas.index'));
 
         $this->assertSame(2, TaskLetter::query()->count());
@@ -347,19 +377,18 @@ class TaskLetterTest extends TestCase
 
     public function test_the_code_must_belong_to_the_selected_month(): void
     {
-        $user = $this->bidangUser();
+        $user = $this->adminUser();
+        $bidang = $this->bidangUser();
 
-        // Kode 04 milik Februari, bukan Januari.
         $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload(['month' => 1, 'code' => '04']))
+            ->post('/surat-tugas', $this->payload([
+                'bidang_user_id' => $bidang->id,
+                'month' => 1,
+                'code' => '05',
+            ]))
             ->assertSessionHasErrors('code');
 
-        // Kode 03 masih milik Januari.
-        $this->actingAs($user)
-            ->post('/surat-tugas', $this->payload(['month' => 1, 'code' => '03', 'sub_code' => '02']))
-            ->assertRedirect(route('surat-tugas.index'));
-
-        $this->assertSame(1, TaskLetter::query()->count());
+        $this->assertSame(0, TaskLetter::query()->count());
     }
 
     public function test_each_month_has_its_own_archive_codes(): void
@@ -383,9 +412,9 @@ class TaskLetterTest extends TestCase
         $this->assertSame(0, TaskLetter::monthForCode('99'));
     }
 
-    public function test_the_creator_can_update_the_letter_prefix(): void
+    public function test_an_administrator_can_update_the_letter_prefix(): void
     {
-        $user = $this->bidangUser(['name' => 'Bidang SD', 'kode_bidang' => '408.37.04']);
+        $user = $this->adminUser();
 
         $letter = TaskLetter::factory()->create([
             'user_id' => $user->id,
@@ -404,10 +433,10 @@ class TaskLetterTest extends TestCase
             ->put("/surat-tugas/{$letter->id}", [
                 'year' => 2027,
                 'month' => 5,
-                'code' => '13',
+                'code' => '12',
                 'sub_code' => '99',
                 'letter_prefix' => '400.3.5',
-                'subject' => 'Laporan Bulanan',
+                'subject' => 'Penugasan Pendampingan Sekolah',
                 'letter_date' => '2026-01-20',
             ])
             ->assertRedirect(route('surat-tugas.index'));
@@ -421,7 +450,7 @@ class TaskLetterTest extends TestCase
             'letter_prefix' => '400.3.5',
             'kode_bidang' => '408.37.04',
             'letter_number' => '400.3.5/0001/408.37.04/2026',
-            'subject' => 'Laporan Bulanan',
+            'subject' => 'Penugasan Pendampingan Sekolah',
             'bidang' => 'Bidang SD',
         ]);
 
@@ -439,7 +468,7 @@ class TaskLetterTest extends TestCase
         $this->actingAs($admin)
             ->put("/surat-tugas/{$letter->id}", [
                 'letter_prefix' => '400.1.2',
-                'subject' => 'Penugasan Baru',
+                'subject' => 'Surat Tugas',
                 'letter_date' => '2026-02-03',
             ])
             ->assertRedirect(route('surat-tugas.index'));
@@ -455,16 +484,25 @@ class TaskLetterTest extends TestCase
                 (string) $letter->kode_bidang,
                 (int) $letter->year,
             ),
-            'subject' => 'Penugasan Baru',
+            'subject' => 'Surat Tugas',
         ]);
     }
 
-    public function test_another_bidang_cannot_update_or_delete_the_letter(): void
+    public function test_a_non_administrator_cannot_update_or_delete_the_letter(): void
     {
         $creator = User::factory()->create(['name' => 'Bidang PTK']);
         $other = User::factory()->create(['name' => 'Bidang SMP']);
 
         $letter = TaskLetter::factory()->create(['user_id' => $creator->id]);
+
+        // Pembuat surat pun tidak lagi bisa mengubah/menghapus.
+        $this->actingAs($creator)
+            ->put("/surat-tugas/{$letter->id}", ['letter_prefix' => 'SK-CREATOR'])
+            ->assertForbidden();
+
+        $this->actingAs($creator)
+            ->delete("/surat-tugas/{$letter->id}")
+            ->assertForbidden();
 
         $this->actingAs($other)
             ->put("/surat-tugas/{$letter->id}", ['letter_prefix' => 'SK-OTHER'])
@@ -477,33 +515,35 @@ class TaskLetterTest extends TestCase
         $this->assertDatabaseHas('task_letters', ['id' => $letter->id]);
     }
 
-    public function test_only_the_creator_and_admin_see_the_action_buttons(): void
+    public function test_only_administrators_see_the_action_buttons(): void
     {
         $creator = User::factory()->create(['name' => 'Bidang PTK']);
-        $other = User::factory()->create(['name' => 'Bidang SMP']);
 
         $letter = TaskLetter::factory()->create(['user_id' => $creator->id]);
 
         $this->actingAs($creator)
             ->get('/surat-tugas')
-            ->assertSee('data-task-edit="'.$letter->id.'"', escape: false);
-
-        $this->actingAs($other)
-            ->get('/surat-tugas')
+            ->assertOk()
             ->assertDontSee('data-task-edit="'.$letter->id.'"', escape: false)
-            ->assertSee('Hanya admin dan pembuat surat yang dapat mengubah');
+            ->assertDontSee('data-confirm-delete', escape: false)
+            ->assertDontSee('data-task-modal', escape: false)
+            ->assertDontSee('data-task-open="create"', escape: false)
+            ->assertSee('Anda hanya dapat melihat dan mencari surat tugas.')
+            ->assertSee('Hanya administrator yang dapat mengubah atau menghapus surat');
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs($this->adminUser())
             ->get('/surat-tugas')
-            ->assertSee('data-task-edit="'.$letter->id.'"', escape: false);
+            ->assertSee('data-task-edit="'.$letter->id.'"', escape: false)
+            ->assertSee('data-confirm-delete', escape: false)
+            ->assertSee('data-task-open="create"', escape: false);
     }
 
-    public function test_the_creator_can_delete_the_letter(): void
+    public function test_an_administrator_can_delete_the_letter(): void
     {
-        $creator = User::factory()->create();
-        $letter = TaskLetter::factory()->create(['user_id' => $creator->id]);
+        $admin = $this->adminUser();
+        $letter = TaskLetter::factory()->create();
 
-        $this->actingAs($creator)
+        $this->actingAs($admin)
             ->delete("/surat-tugas/{$letter->id}")
             ->assertRedirect(route('surat-tugas.index'))
             ->assertSessionHas('status');
@@ -533,28 +573,28 @@ class TaskLetterTest extends TestCase
             'user_id' => $second->id,
             'year' => 2026,
             'month' => 2,
-            'code' => '04',
+            'code' => '05',
             'sub_code' => '01',
             'letter_prefix' => '400.3.5',
             'kode_bidang' => '408.37.04',
-            'letter_number' => '400.3.5/0401/408.37.04/2026',
-            'subject' => 'Penugasan Verifikasi Dana',
+            'letter_number' => '400.3.5/0501/408.37.04/2026',
+            'subject' => 'Laporan Kegiatan Sekolah',
             'bidang' => 'Bidang SD',
         ]);
 
         $this->actingAs($first)->get('/surat-tugas?q=PTK')
             ->assertOk()
             ->assertSee('421.2/0001/408.37.06/2026')
-            ->assertDontSee('400.3.5/0401/408.37.04/2026');
+            ->assertDontSee('400.3.5/0501/408.37.04/2026');
 
         $this->actingAs($first)->get('/surat-tugas?q=400.3.5')
             ->assertOk()
-            ->assertSee('400.3.5/0401/408.37.04/2026')
+            ->assertSee('400.3.5/0501/408.37.04/2026')
             ->assertDontSee('421.2/0001/408.37.06/2026');
 
-        $this->actingAs($first)->get('/surat-tugas?q=Verifikasi')
+        $this->actingAs($first)->get('/surat-tugas?q=Kegiatan')
             ->assertOk()
-            ->assertSee('400.3.5/0401/408.37.04/2026')
+            ->assertSee('400.3.5/0501/408.37.04/2026')
             ->assertDontSee('421.2/0001/408.37.06/2026');
     }
 

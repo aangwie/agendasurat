@@ -28,9 +28,11 @@ class IncomingLetter extends Model
     ];
 
     /**
-     * Kode bidang yang berhak mencatat surat masuk (Subbagian Umum dan Kepegawaian).
+     * Kode bidang Subbagian Umum dan Kepegawaian.
      *
-     * Pengguna lain hanya dapat membaca dan mencetak.
+     * Sejak pembatasan akses, akun ini sama seperti bidang lain: hanya dapat
+     * membaca dan mencetak surat masuk; pencatatan khusus administrator.
+     * Konstanta dipertahankan sebagai penanda bidang pada data/seed.
      */
     public const MANAGER_KODE_BIDANG = '408.37.01';
 

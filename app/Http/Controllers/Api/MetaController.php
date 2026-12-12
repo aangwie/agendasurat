@@ -30,7 +30,7 @@ class MetaController extends Controller
             'permissions' => [
                 'is_admin' => (bool) $user?->isAdmin(),
                 'can_manage_incoming_letters' => (bool) $user?->canManageIncomingLetters(),
-                'can_manage_numbered_letters' => $user !== null,
+                'can_manage_numbered_letters' => (bool) $user?->canManageNumberedLetters(),
                 'can_manage_jadwal' => $user !== null,
             ],
         ]);

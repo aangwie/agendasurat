@@ -18,7 +18,7 @@ class IncomingLetterRequest extends FormRequest
     {
         $user = $this->user();
 
-        // Hanya Subbag Umum & Kepegawaian (408.37.01) dan admin yang boleh mencatat.
+        // Hanya administrator yang boleh mencatat/mengubah surat masuk.
         return $user !== null && $user->canManageIncomingLetters();
     }
 

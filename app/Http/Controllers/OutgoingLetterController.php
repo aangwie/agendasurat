@@ -93,6 +93,8 @@ class OutgoingLetterController extends Controller
             'openForm' => $openForm,
             'openFormId' => $openFormId,
             'openLetter' => $openLetter,
+            // CRUD arsip surat bernomor hanya untuk administrator; akun lain read only.
+            'canManage' => $user->canManageNumberedLetters(),
         ];
 
         // Permintaan AJAX (datatable) hanya mengembalikan partial tabel.

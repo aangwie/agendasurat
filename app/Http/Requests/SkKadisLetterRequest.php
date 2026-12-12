@@ -23,7 +23,10 @@ class SkKadisLetterRequest extends FormRequest
             return false;
         }
 
-        return $letter === null || $letter->canBeManagedBy($user);
+        // Hanya administrator yang boleh menambah SK Kadis maupun mengubahnya.
+        return $letter === null
+            ? $user->canManageNumberedLetters()
+            : $letter->canBeManagedBy($user);
     }
 
     /**

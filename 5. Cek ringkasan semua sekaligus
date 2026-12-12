@@ -1,2 +1,0 @@
-git status -sb
-git log --oneline --branches --not --remotes

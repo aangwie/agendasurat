@@ -95,11 +95,11 @@ class OutgoingLetter extends Model
 
     /**
      * Apakah pengguna berhak mengubah/menghapus surat ini?
-     * Hanya administrator dan pembuat surat yang diizinkan.
+     * Hanya administrator yang diizinkan; pengguna lain hanya membaca.
      */
     public function canBeManagedBy(User $user): bool
     {
-        return $user->isAdmin() || $this->user_id === $user->id;
+        return $user->canManageNumberedLetters();
     }
 
     /**

@@ -35,17 +35,6 @@ class WhatsappNotificationTest extends TestCase
     }
 
     /**
-     * Akun bidang beserta kode bidang, seperti akun hasil BidangUserSeeder.
-     */
-    private function bidangUser(): User
-    {
-        return User::factory()->create([
-            'name' => 'Bidang PTK',
-            'kode_bidang' => '408.37.06',
-        ]);
-    }
-
-    /**
      * @return array<string, mixed>
      */
     private function outgoingPayload(): array
@@ -58,7 +47,20 @@ class WhatsappNotificationTest extends TestCase
             'letter_prefix' => '421.2',
             'subject' => 'Undangan Rapat Koordinasi',
             'letter_date' => '2026-01-12',
+            'bidang_user_id' => $this->bidangOwner()->id,
         ];
+    }
+
+    /**
+     * Akun bidang pemilik surat (bidang & kode bidang terisi).
+     */
+    private function bidangOwner(): User
+    {
+        return User::query()->where('kode_bidang', '408.37.06')->first()
+            ?? User::factory()->create([
+                'name' => 'Bidang PTK',
+                'kode_bidang' => '408.37.06',
+            ]);
     }
 
     /**
@@ -74,6 +76,7 @@ class WhatsappNotificationTest extends TestCase
             'letter_prefix' => '421.2',
             'subject' => 'Penugasan Pendampingan Sekolah',
             'letter_date' => '2026-01-12',
+            'bidang_user_id' => $this->bidangOwner()->id,
         ];
     }
 
@@ -81,7 +84,7 @@ class WhatsappNotificationTest extends TestCase
      * Siapkan dua admin: satu nomor berbeda, satu nomor sama dengan gateway,
      * ditambah admin tanpa nomor dan pengguna biasa.
      *
-     * @return array{recipient: User, gateway: User, without_phone: User, regular: User}
+     * @return array{recipient: User, gateway: User, without_phone: User, regular: User, actor: User}
      */
     private function admins(): array
     {
@@ -93,6 +96,21 @@ class WhatsappNotificationTest extends TestCase
         ];
     }
 
+    /**
+     * Administrator yang mencatat surat.
+     *
+     * CRUD arsip surat bernomor hanya untuk administrator, sehingga pengujian
+     * notifikasi memakai akun admin sebagai pencatat surat. Aktor sengaja tanpa
+     * nomor HP agar tidak menambah jumlah penerima notifikasi.
+     */
+    private function adminActor(): User
+    {
+        return User::factory()->admin()->create([
+            'name' => 'Administrator',
+            'phone' => null,
+        ]);
+    }
+
     public function test_creating_an_outgoing_letter_notifies_admins_but_not_the_gateway_number(): void
     {
         Http::fake([
@@ -102,7 +120,7 @@ class WhatsappNotificationTest extends TestCase
 
         $this->admins();
 
-        $this->actingAs($this->bidangUser())
+        $this->actingAs($this->adminActor())
             ->post('/surat-keluar', $this->outgoingPayload())
             ->assertRedirect(route('surat-keluar.index'));
 
@@ -111,7 +129,6 @@ class WhatsappNotificationTest extends TestCase
         // Hanya admin dengan nomor berbeda yang menerima notifikasi.
         $sends = Http::recorded(fn (Request $request): bool => str_contains($request->url(), '/send'));
         $this->assertCount(1, $sends);
-
         Http::assertSent(function (Request $request): bool {
             return $request->url() === 'http://gateway.billnesia.com/send'
                 && $request['device_id'] === 'agenda-surat'
@@ -141,7 +158,7 @@ class WhatsappNotificationTest extends TestCase
 
         $this->admins();
 
-        $this->actingAs($this->bidangUser())
+        $this->actingAs($this->adminActor())
             ->post('/surat-tugas', $this->taskPayload())
             ->assertRedirect(route('surat-tugas.index'));
 
@@ -167,7 +184,7 @@ class WhatsappNotificationTest extends TestCase
 
         $this->admins();
 
-        $this->actingAs($this->bidangUser())
+        $this->actingAs($this->adminActor())
             ->post('/surat-keluar', $this->outgoingPayload())
             ->assertRedirect(route('surat-keluar.index'));
 
@@ -183,7 +200,7 @@ class WhatsappNotificationTest extends TestCase
 
         $this->admins();
 
-        $this->actingAs($this->bidangUser())
+        $this->actingAs($this->adminActor())
             ->post('/surat-keluar', $this->outgoingPayload())
             ->assertRedirect(route('surat-keluar.index'));
 
@@ -219,7 +236,7 @@ class WhatsappNotificationTest extends TestCase
 
         $this->admins();
 
-        $this->actingAs($this->bidangUser())
+        $this->actingAs($this->adminActor())
             ->post('/surat-keluar', $this->outgoingPayload())
             ->assertRedirect(route('surat-keluar.index'));
 
@@ -237,7 +254,7 @@ class WhatsappNotificationTest extends TestCase
 
         $this->admins();
 
-        $this->actingAs($this->bidangUser())->post('/surat-keluar', $this->outgoingPayload());
+        $this->actingAs($this->adminActor())->post('/surat-keluar', $this->outgoingPayload());
 
         Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/health'));
     }

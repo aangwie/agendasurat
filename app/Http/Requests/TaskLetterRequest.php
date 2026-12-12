@@ -23,7 +23,10 @@ class TaskLetterRequest extends FormRequest
             return false;
         }
 
-        return $letter === null || $letter->canBeManagedBy($user);
+        // Hanya administrator yang boleh menambah surat tugas maupun mengubahnya.
+        return $letter === null
+            ? $user->canManageNumberedLetters()
+            : $letter->canBeManagedBy($user);
     }
 
     /**

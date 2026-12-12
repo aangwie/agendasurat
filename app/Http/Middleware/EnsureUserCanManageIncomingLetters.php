@@ -9,15 +9,15 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureUserCanManageIncomingLetters
 {
     /**
-     * Batasi pencatatan surat masuk pada administrator dan Subbagian Umum
-     * dan Kepegawaian (kode bidang 408.37.01). Akun lain hanya boleh membaca.
+     * Batasi pencatatan surat masuk hanya pada administrator.
+     * Akun bidang lain (termasuk Subbagian Umum dan Kepegawaian) hanya boleh membaca.
      */
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
 
         if (! $user || ! $user->canManageIncomingLetters()) {
-            abort(403, 'Surat masuk hanya dapat diisi oleh Subbagian Umum dan Kepegawaian atau administrator.');
+            abort(403, 'Surat masuk hanya dapat dicatat atau diubah oleh administrator.');
         }
 
         return $next($request);

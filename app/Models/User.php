@@ -86,13 +86,23 @@ class User extends Authenticatable
     /**
      * Apakah pengguna berhak mencatat/mengubah surat masuk?
      *
-     * Hanya administrator dan akun Subbagian Umum dan Kepegawaian (408.37.01)
-     * yang diizinkan; akun bidang lain bersifat hanya-baca.
+     * Hanya administrator yang diizinkan; akun bidang lain (termasuk Subbagian
+     * Umum dan Kepegawaian) bersifat hanya-baca.
      */
     public function canManageIncomingLetters(): bool
     {
-        return $this->isAdmin()
-            || $this->kode_bidang === IncomingLetter::MANAGER_KODE_BIDANG;
+        return $this->isAdmin();
+    }
+
+    /**
+     * Apakah pengguna berhak menambah/mengubah/menghapus arsip surat bernomor
+     * (surat keluar, surat tugas, dan SK Kadis)?
+     *
+     * Hanya administrator yang diizinkan; akun lain hanya dapat membaca.
+     */
+    public function canManageNumberedLetters(): bool
+    {
+        return $this->isAdmin();
     }
 
     /**

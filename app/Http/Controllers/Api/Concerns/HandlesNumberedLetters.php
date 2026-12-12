@@ -209,7 +209,7 @@ trait HandlesNumberedLetters
             'month_codes' => $monthCodes,
             'used_by_year' => $usedByYear,
             'bidang_users' => $bidangUsers,
-            'can_manage' => $user !== null,
+            'can_manage' => $user?->canManageNumberedLetters() ?? false,
             'can_select_bidang' => (bool) $user?->isAdmin(),
             'current_user' => $user === null ? null : [
                 'id' => $user->id,
