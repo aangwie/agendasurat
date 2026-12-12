@@ -47,10 +47,11 @@
                         <p class="mt-0.5 text-[11px] text-zinc-500">
                             <span class="font-mono font-semibold text-rose-600">{{ $request->letter_prefix }}</span>
                             &middot; {{ $request->letterDateLabel() }}
-                            @if ($request->outgoingLetter)
+                            @php($fulfilledLetter = $request->fulfilledLetter())
+                            @if ($fulfilledLetter)
                                 &middot; nomor terbit:
                                 <span class="font-mono font-semibold text-zinc-700">
-                                    {{ $request->outgoingLetter->fullCode() }}
+                                    {{ $fulfilledLetter->fullCode() }}
                                 </span>
                             @endif
                         </p>

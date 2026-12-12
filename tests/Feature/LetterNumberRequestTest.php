@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AppSetting;
 use App\Models\LetterNumberRequest;
 use App\Models\OutgoingLetter;
+use App\Models\TaskLetter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -556,5 +557,307 @@ class LetterNumberRequestTest extends TestCase
                 && str_contains($message, 'Nomor Surat Keluar Anda Sudah Terbit')
                 && str_contains($message, $letter->fullCode());
         });
+    }
+
+    public function test_deleting_the_outgoing_letter_removes_the_fulfilled_request_log(): void
+    {
+        $bidang = $this->bidangUser();
+        $admin = User::factory()->admin()->create();
+
+        $letter = OutgoingLetter::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'bidang' => $bidang->name,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+        ]);
+
+        $otherLetter = OutgoingLetter::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'bidang' => $bidang->name,
+            'letter_prefix' => '400.3.6',
+            'subject' => 'Rapat Lain',
+        ]);
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'outgoing_letter_id' => $letter->id,
+            'fulfilled_at' => now(),
+        ]);
+
+        $otherRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_prefix' => '400.3.6',
+            'subject' => 'Rapat Lain',
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'outgoing_letter_id' => $otherLetter->id,
+            'fulfilled_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->delete("/surat-keluar/{$letter->id}")
+            ->assertRedirect(route('surat-keluar.index'))
+            ->assertSessionHas('status');
+
+        // Surat keluar dan log permintaan pemohonnya ikut terhapus.
+        $this->assertDatabaseMissing('outgoing_letters', ['id' => $letter->id]);
+        $this->assertDatabaseMissing('letter_number_requests', ['id' => $letterRequest->id]);
+
+        // Log milik surat lain tetap ada.
+        $this->assertDatabaseHas('letter_number_requests', ['id' => $otherRequest->id]);
+
+        $this->actingAs($bidang)
+            ->get('/surat-keluar')
+            ->assertOk()
+            ->assertDontSee('Undangan Rapat Koordinasi')
+            ->assertSee('Rapat Lain');
+    }
+
+    public function test_a_bidang_user_can_request_a_task_letter_number(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true, 'messageId' => 'MSG-T1']),
+        ]);
+
+        $user = $this->bidangUser();
+        $this->adminRecipient();
+
+        $this->actingAs($user)
+            ->postJson('/surat-keluar/permintaan-nomor', $this->payload(['letter_type' => 'task']))
+            ->assertCreated()
+            ->assertJsonPath('data.letter_type', LetterNumberRequest::TYPE_TASK)
+            ->assertJsonPath('data.status', LetterNumberRequest::STATUS_PENDING);
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'user_id' => $user->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'letter_prefix' => '400.3.5',
+            'status' => LetterNumberRequest::STATUS_PENDING,
+        ]);
+
+        // Administrator diberi tahu bahwa permintaan berasal dari menu Surat Tugas.
+        Http::assertSent(function (Request $request): bool {
+            $message = (string) ($request['pesan'] ?? '');
+
+            return str_ends_with($request->url(), '/send')
+                && str_contains($message, 'Permintaan Nomor Surat Tugas Baru')
+                && str_contains($message, 'Tambah Surat Tugas');
+        });
+    }
+
+    public function test_task_and_outgoing_requests_are_shown_on_their_own_pages(): void
+    {
+        $bidang = $this->bidangUser();
+
+        LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_OUTGOING,
+            'letter_prefix' => '777.1.1',
+            'subject' => 'Rapat Surat Keluar',
+        ]);
+
+        LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'letter_prefix' => '888.2.2',
+            'subject' => 'Kegiatan Surat Tugas',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/surat-tugas')
+            ->assertOk()
+            ->assertSee('888.2.2')
+            ->assertSee('Kegiatan Surat Tugas')
+            ->assertDontSee('777.1.1');
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/surat-keluar')
+            ->assertOk()
+            ->assertSee('777.1.1')
+            ->assertDontSee('888.2.2');
+    }
+
+    public function test_the_task_respond_link_opens_the_task_create_form_with_prefilled_values(): void
+    {
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'kode_bidang' => '408.37.06',
+            'letter_prefix' => '800.1.11.1',
+            'subject' => 'Kegiatan Bimtek Guru',
+            'letter_date' => '2026-02-03',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/surat-tugas?request_id='.$letterRequest->id)
+            ->assertOk()
+            ->assertSee('data-open-form="create"', escape: false)
+            ->assertSee('data-response-request', escape: false)
+            ->assertSee('data-task-request-id', escape: false)
+            ->assertSee('&quot;letter_prefix&quot;:&quot;800.1.11.1&quot;', escape: false)
+            ->assertSee('&quot;subject&quot;:&quot;Kegiatan Bimtek Guru&quot;', escape: false)
+            ->assertSee('&quot;bidang_user_id&quot;:'.$bidang->id, escape: false);
+    }
+
+    public function test_issuing_the_task_letter_number_fulfils_the_request_and_notifies_the_bidang(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true, 'messageId' => 'MSG-T2']),
+        ]);
+
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'kode_bidang' => '408.37.06',
+            'bidang_name' => $bidang->name,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/surat-tugas', [
+                'year' => 2026,
+                'month' => 1,
+                'code' => '00',
+                'sub_code' => '01',
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Undangan Rapat Koordinasi',
+                'letter_date' => '2026-01-12',
+                'bidang_user_id' => $bidang->id,
+                'request_id' => $letterRequest->id,
+            ])
+            ->assertRedirect(route('surat-tugas.index'))
+            ->assertSessionHasNoErrors();
+
+        $letter = TaskLetter::query()->firstOrFail();
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'id' => $letterRequest->id,
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'task_letter_id' => $letter->id,
+            'fulfilled_notify_status' => 'sent',
+        ]);
+
+        $this->assertNotNull($letterRequest->fresh()->fulfilled_at);
+
+        // Bidang pemohon menerima nomor surat tugas lengkap lewat WhatsApp.
+        Http::assertSent(function (Request $request) use ($letter): bool {
+            $message = (string) ($request['pesan'] ?? '');
+
+            return str_ends_with($request->url(), '/send')
+                && $request['nomor_penerima'] === '628123456789'
+                && str_contains($message, 'Nomor Surat Tugas Anda Sudah Terbit')
+                && str_contains($message, $letter->fullCode());
+        });
+    }
+
+    public function test_an_outgoing_letter_does_not_fulfil_a_task_letter_request(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true]),
+        ]);
+
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'kode_bidang' => '408.37.06',
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/surat-keluar', [
+                'year' => 2026,
+                'month' => 1,
+                'code' => '00',
+                'sub_code' => '01',
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Undangan Rapat Koordinasi',
+                'letter_date' => '2026-01-12',
+                'bidang_user_id' => $bidang->id,
+            ])
+            ->assertRedirect(route('surat-keluar.index'));
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'id' => $letterRequest->id,
+            'status' => LetterNumberRequest::STATUS_PENDING,
+            'outgoing_letter_id' => null,
+            'task_letter_id' => null,
+        ]);
+    }
+
+    public function test_deleting_the_task_letter_removes_the_fulfilled_request_log(): void
+    {
+        $bidang = $this->bidangUser();
+        $admin = User::factory()->admin()->create();
+
+        $letter = TaskLetter::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'bidang' => $bidang->name,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+        ]);
+
+        $otherLetter = TaskLetter::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'bidang' => $bidang->name,
+            'letter_prefix' => '400.3.6',
+            'subject' => 'Rapat Lain',
+        ]);
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'task_letter_id' => $letter->id,
+            'fulfilled_at' => now(),
+        ]);
+
+        $otherRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'letter_prefix' => '400.3.6',
+            'subject' => 'Rapat Lain',
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'task_letter_id' => $otherLetter->id,
+            'fulfilled_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->delete("/surat-tugas/{$letter->id}")
+            ->assertRedirect(route('surat-tugas.index'))
+            ->assertSessionHas('status');
+
+        // Surat tugas dan log permintaan pemohonnya ikut terhapus.
+        $this->assertDatabaseMissing('task_letters', ['id' => $letter->id]);
+        $this->assertDatabaseMissing('letter_number_requests', ['id' => $letterRequest->id]);
+
+        // Log milik surat lain tetap ada.
+        $this->assertDatabaseHas('letter_number_requests', ['id' => $otherRequest->id]);
+
+        $this->actingAs($bidang)
+            ->get('/surat-tugas')
+            ->assertOk()
+            ->assertDontSee('Undangan Rapat Koordinasi')
+            ->assertSee('Rapat Lain');
     }
 }

@@ -11,6 +11,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class OutgoingLetterController extends Controller
 {
@@ -70,6 +71,7 @@ class OutgoingLetterController extends Controller
             $responseRequest = LetterNumberRequest::query()
                 ->with('user')
                 ->whereKey($request->integer('request_id'))
+                ->where('letter_type', LetterNumberRequest::TYPE_OUTGOING)
                 ->pending()
                 ->first();
 
@@ -120,6 +122,7 @@ class OutgoingLetterController extends Controller
             'pendingRequests' => $user->isAdmin()
                 ? LetterNumberRequest::query()
                     ->with('user')
+                    ->where('letter_type', LetterNumberRequest::TYPE_OUTGOING)
                     ->pending()
                     ->orderBy('id')
                     ->get()
@@ -127,7 +130,8 @@ class OutgoingLetterController extends Controller
             'myRequests' => $user->isAdmin()
                 ? collect()
                 : LetterNumberRequest::query()
-                    ->with('outgoingLetter')
+                    ->with(['outgoingLetter', 'taskLetter'])
+                    ->where('letter_type', LetterNumberRequest::TYPE_OUTGOING)
                     ->where('user_id', $user->id)
                     ->orderByDesc('id')
                     ->limit(10)
@@ -196,6 +200,7 @@ class OutgoingLetterController extends Controller
             $letterRequest = LetterNumberRequest::query()
                 ->with('user')
                 ->pending()
+                ->where('letter_type', LetterNumberRequest::TYPE_OUTGOING)
                 ->whereKey($requestId)
                 ->first();
         }
@@ -203,6 +208,7 @@ class OutgoingLetterController extends Controller
         $letterRequest ??= LetterNumberRequest::query()
             ->with('user')
             ->pending()
+            ->where('letter_type', LetterNumberRequest::TYPE_OUTGOING)
             ->where('letter_prefix', $letter->letter_prefix)
             ->where('subject', $letter->subject)
             ->whereDate('letter_date', $letter->letter_date)
@@ -260,6 +266,10 @@ class OutgoingLetterController extends Controller
 
     /**
      * Hapus surat keluar.
+     *
+     * Riwayat permintaan nomor surat yang menerbitkan nomor ini ikut dihapus
+     * agar log "Permintaan Nomor Surat Saya" milik bidang tidak lagi
+     * menampilkan nomor surat yang sudah tidak ada.
      */
     public function destroy(Request $request, OutgoingLetter $outgoingLetter): RedirectResponse
     {
@@ -267,10 +277,24 @@ class OutgoingLetterController extends Controller
 
         $code = $outgoingLetter->fullCode();
 
-        $outgoingLetter->delete();
+        $removedRequests = DB::transaction(function () use ($outgoingLetter): int {
+            $removed = LetterNumberRequest::query()
+                ->where('outgoing_letter_id', $outgoingLetter->id)
+                ->delete();
+
+            $outgoingLetter->delete();
+
+            return $removed;
+        });
+
+        $message = "Surat keluar {$code} berhasil dihapus.";
+
+        if ($removedRequests > 0) {
+            $message .= " {$removedRequests} riwayat permintaan nomor surat terkait juga dihapus.";
+        }
 
         return redirect()
             ->route('surat-keluar.index')
-            ->with('status', "Surat keluar {$code} berhasil dihapus.");
+            ->with('status', $message);
     }
 }

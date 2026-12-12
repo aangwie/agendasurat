@@ -41,6 +41,22 @@
             'update_url' => route('surat-tugas.update', $openLetter),
         ]
         : null;
+
+    // Permintaan nomor surat tugas yang ditanggapi administrator: formulir tambah
+    // langsung terisi nomor kode, perihal, tanggal, dan bidang pemohon.
+    $responseRequest = $responseRequest ?? null;
+
+    $responseRequestPayload = $responseRequest
+        ? [
+            'id' => $responseRequest->id,
+            'letter_prefix' => $responseRequest->letter_prefix,
+            'subject' => $responseRequest->subject,
+            'letter_date' => $responseRequest->letter_date?->format('Y-m-d'),
+            'bidang_user_id' => $responseRequest->user_id,
+            'bidang_name' => $responseRequest->bidang_name,
+            'kode_bidang' => $responseRequest->kode_bidang,
+        ]
+        : null;
 @endphp
 
 <div data-task-modal class="fixed inset-0 z-[70] hidden" aria-hidden="true">
@@ -69,10 +85,13 @@
                 data-store-action="{{ route('surat-tugas.store') }}"
                 data-update-template="{{ route('surat-tugas.update', ['taskLetter' => '__ID__']) }}"
                 data-open-letter="{{ json_encode($openLetterPayload) }}"
+                data-response-request="{{ json_encode($responseRequestPayload) }}"
                 data-kode-bidang="{{ auth()->user()->kode_bidang }}"
                 data-used="{{ json_encode($usedByYear) }}">
                 @csrf
                 <input type="hidden" name="_method" value="" data-method-input disabled>
+                <input type="hidden" name="request_id" value="{{ old('request_id', $responseRequest?->id) }}"
+                    data-task-request-id>
 
                 <div class="space-y-5 px-5 py-5 sm:px-6">
                     {{-- Pemilihan nomor urut (tahun > bulan > kode > subkode) --}}

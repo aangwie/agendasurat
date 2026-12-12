@@ -28,6 +28,7 @@ class LetterNumberRequestController extends Controller
             'user_id' => $user->id,
             'kode_bidang' => $user->kode_bidang,
             'bidang_name' => $user->name,
+            'letter_type' => $validated['letter_type'] ?? LetterNumberRequest::TYPE_OUTGOING,
             'letter_prefix' => $validated['letter_prefix'],
             'subject' => $validated['subject'],
             'letter_date' => $validated['letter_date'],
@@ -62,7 +63,7 @@ class LetterNumberRequestController extends Controller
     public function mine(Request $request): JsonResponse
     {
         $requests = LetterNumberRequest::query()
-            ->with('outgoingLetter')
+            ->with(['outgoingLetter', 'taskLetter'])
             ->where('user_id', $request->user()->id)
             ->orderByDesc('id')
             ->limit(20)
@@ -107,15 +108,25 @@ class LetterNumberRequestController extends Controller
             ])->save();
 
             return redirect()
-                ->route('surat-keluar.index')
+                ->route($this->indexRouteFor($letterNumberRequest))
                 ->with('status', "Permintaan nomor surat dari {$letterNumberRequest->bidang_name} dibatalkan.");
         }
 
         $letterNumberRequest->delete();
 
         return redirect()
-            ->route('surat-keluar.index')
+            ->route($this->indexRouteFor($letterNumberRequest))
             ->with('status', 'Permintaan nomor surat berhasil dihapus.');
+    }
+
+    /**
+     * Halaman daftar surat yang sesuai dengan jenis permintaan.
+     */
+    private function indexRouteFor(LetterNumberRequest $letterRequest): string
+    {
+        return $letterRequest->letter_type === LetterNumberRequest::TYPE_TASK
+            ? 'surat-tugas.index'
+            : 'surat-keluar.index';
     }
 
     /**
@@ -148,10 +159,11 @@ class LetterNumberRequestController extends Controller
             'letter_date_label' => $request->letterDateLabel(),
             'kode_bidang' => $request->kode_bidang,
             'bidang_name' => $request->bidang_name,
+            'letter_type' => $request->letter_type,
             'status' => $request->status,
             'status_label' => $request->statusLabel(),
             'requested_at_label' => $request->requestedAtLabel(),
-            'letter_number' => $request->outgoingLetter?->fullCode(),
+            'letter_number' => $request->fulfilledLetter()?->fullCode(),
         ];
     }
 

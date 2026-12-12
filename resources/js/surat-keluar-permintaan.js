@@ -32,6 +32,7 @@ export function initLetterNumberRequests() {
     const bidangName = modal.dataset.bidangName ?? '';
     const kodeBidang = (modal.dataset.kodeBidang ?? '').trim();
     const defaultDate = modal.dataset.defaultDate ?? '';
+    const letterType = (modal.dataset.letterType ?? 'outgoing').trim() || 'outgoing';
 
     if (!storeUrl) {
         return;
@@ -132,7 +133,14 @@ export function initLetterNumberRequests() {
                     return false;
                 }
 
-                return { letter_prefix: letterPrefix, subject, letter_date: letterDate };
+                const values = { letter_prefix: letterPrefix, subject, letter_date: letterDate };
+
+                // Jenis surat hanya dikirim saat membuat permintaan baru.
+                if (!isEdit) {
+                    values.letter_type = letterType;
+                }
+
+                return values;
             },
         });
 

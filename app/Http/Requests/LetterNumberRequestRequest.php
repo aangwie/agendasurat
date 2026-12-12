@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\LetterNumberRequest;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class LetterNumberRequestRequest extends FormRequest
 {
@@ -30,10 +31,18 @@ class LetterNumberRequestRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $this->merge([
+        $data = [
             'letter_prefix' => trim((string) $this->input('letter_prefix')),
             'subject' => trim((string) $this->input('subject')),
-        ]);
+        ];
+
+        // Jenis surat hanya ditentukan saat membuat permintaan; saat mengubah,
+        // jenis surat yang sudah tersimpan tidak ikut berubah.
+        if (! $this->route('letterNumberRequest') instanceof LetterNumberRequest) {
+            $data['letter_type'] = $this->input('letter_type', LetterNumberRequest::TYPE_OUTGOING);
+        }
+
+        $this->merge($data);
     }
 
     /**
@@ -43,7 +52,7 @@ class LetterNumberRequestRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        $rules = [
             'letter_prefix' => [
                 'required',
                 'string',
@@ -54,6 +63,12 @@ class LetterNumberRequestRequest extends FormRequest
             'subject' => ['required', 'string', 'max:255'],
             'letter_date' => ['required', 'date'],
         ];
+
+        if (! $this->route('letterNumberRequest') instanceof LetterNumberRequest) {
+            $rules['letter_type'] = ['required', 'string', Rule::in(LetterNumberRequest::TYPES)];
+        }
+
+        return $rules;
     }
 
     /**

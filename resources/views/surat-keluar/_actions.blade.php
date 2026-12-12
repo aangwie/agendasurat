@@ -22,7 +22,7 @@
 
     <form method="POST" action="{{ route('surat-keluar.destroy', $letter) }}" data-confirm-delete
         data-confirm-title="Hapus surat keluar?"
-        data-confirm-text="Surat keluar {{ $letter->fullCode() }} milik {{ $letter->bidang }} akan dihapus permanen dan nomor tersebut dapat dipakai kembali."
+        data-confirm-text="Surat keluar {{ $letter->fullCode() }} milik {{ $letter->bidang }} akan dihapus permanen dan nomor tersebut dapat dipakai kembali. Riwayat permintaan nomor surat terkait di bidang pemohon juga akan dihapus."
         class="inline-flex">
         @csrf
         @method('DELETE')

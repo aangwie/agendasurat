@@ -38,6 +38,7 @@ export function initTaskLetters() {
     const bidangPicker = modal.querySelector('[data-task-bidang-picker]');
     const bidangReadonly = modal.querySelector('[data-task-bidang-readonly]');
     const numberPreview = modal.querySelector('[data-task-number-preview]');
+    const requestIdInput = form?.querySelector('[data-task-request-id]');
 
     const storeAction = form?.dataset.storeAction;
     const updateTemplate = form?.dataset.updateTemplate;
@@ -53,6 +54,15 @@ export function initTaskLetters() {
         usedByYear = JSON.parse(root.dataset.used || form.dataset.used || '{}') ?? {};
     } catch (error) {
         usedByYear = {};
+    }
+
+    // Permintaan nomor surat tugas yang ditanggapi: formulir tambah terisi otomatis.
+    let responseRequest = null;
+
+    try {
+        responseRequest = JSON.parse(form.dataset.responseRequest ?? 'null');
+    } catch (error) {
+        responseRequest = null;
     }
 
     const initialYear = Number(root.dataset.initialYear) || new Date().getFullYear();
@@ -298,7 +308,7 @@ export function initTaskLetters() {
         }
     };
 
-    const openCreate = ({ reset = true } = {}) => {
+    const openCreate = ({ reset = true, response = null } = {}) => {
         setMode('create');
         form.setAttribute('action', storeAction);
 
@@ -312,7 +322,23 @@ export function initTaskLetters() {
             bidangSelect?.dispatchEvent(new Event('searchable:refresh'));
         }
 
+        if (requestIdInput && (reset || response)) {
+            requestIdInput.value = response?.id ? String(response.id) : '';
+        }
+
         if (bidangSelect) {
+            // Bidang pemohon otomatis terpilih saat menanggapi permintaan.
+            if (response?.bidang_user_id) {
+                const value = String(response.bidang_user_id);
+                const option = Array.from(bidangSelect.options)
+                    .find((item) => item.value === value);
+
+                if (option) {
+                    bidangSelect.value = value;
+                    bidangSelect.dispatchEvent(new Event('searchable:refresh'));
+                }
+            }
+
             syncBidangSelection();
         } else {
             if (bidangLabel) {
@@ -320,6 +346,38 @@ export function initTaskLetters() {
             }
 
             setKodeBidang(defaultKodeBidang);
+        }
+
+        if (response) {
+            // Tanggal surat permintaan menentukan tahun/bulan nomor urut.
+            if (response.letter_date) {
+                const [year, month] = String(response.letter_date).split('-').map(Number);
+
+                if (year) {
+                    yearInput.value = String(year);
+                }
+
+                if (month >= 1 && month <= 12) {
+                    monthSelect.value = String(month);
+                    monthSelect.dispatchEvent(new Event('searchable:refresh'));
+                }
+            }
+
+            if (prefixInput) {
+                prefixInput.value = response.letter_prefix ?? '';
+            }
+
+            if (subject) {
+                subject.value = response.subject ?? '';
+            }
+
+            if (letterDate) {
+                letterDate.value = response.letter_date ?? '';
+            }
+
+            if (description) {
+                description.textContent = `Menanggapi permintaan nomor surat tugas dari ${response.bidang_name ?? 'bidang pemohon'}. Nomor kode dan perihal sudah diisi otomatis.`;
+            }
         }
 
         syncOptions({ resetSubCode: reset });
@@ -444,7 +502,7 @@ export function initTaskLetters() {
     const openFormId = root.dataset.openFormId;
 
     if (openForm === 'create') {
-        openCreate({ reset: false });
+        openCreate({ reset: false, response: responseRequest });
     } else if (openForm === 'edit' && openFormId) {
         let payload = null;
 

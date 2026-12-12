@@ -97,14 +97,20 @@
                         Tambah Surat Tugas
                     </button>
                 @else
-                    <p
-                        class="flex items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-600">
-                        <x-icon name="lock" class="mt-px size-3.5 shrink-0" />
-                        Anda hanya dapat melihat dan mencari surat tugas.
-                    </p>
+                    <button type="button" data-request-number-open class="btn btn-primary">
+                        <x-icon name="bell" class="size-4" />
+                        Request Nomor Surat
+                    </button>
                 @endif
             </div>
         </section>
+
+        {{-- Permintaan nomor surat: panel antrean untuk admin, riwayat untuk pemohon. --}}
+        @if ($canManage)
+            @include('surat-keluar._requests')
+        @else
+            @include('surat-keluar._my-requests')
+        @endif
 
         {{-- Tabel --}}
         <section class="card overflow-hidden">
@@ -116,6 +122,8 @@
 
         @if ($canManage)
             @include('surat-tugas._form')
+        @else
+            @include('surat-tugas._request-form')
         @endif
     </div>
 </x-layouts.app>

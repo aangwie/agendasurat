@@ -80,6 +80,10 @@ class TaskLetterRequest extends FormRequest
                 $year,
             ),
             'subject' => trim((string) $this->input('subject')),
+            // Permintaan nomor surat yang sedang ditanggapi (bila ada).
+            'request_id' => filled($this->input('request_id'))
+                ? (int) $this->input('request_id')
+                : null,
         ]);
     }
 
@@ -123,6 +127,7 @@ class TaskLetterRequest extends FormRequest
             'letter_date' => ['required', 'date'],
             'bidang' => ['required', 'string', 'max:150'],
             'kode_bidang' => ['required', 'string', 'max:30'],
+            'request_id' => ['nullable', 'integer'],
         ];
 
         if ($letter instanceof TaskLetter) {

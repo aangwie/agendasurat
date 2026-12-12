@@ -1,5 +1,7 @@
 @php
     $pending = $pendingRequests ?? collect();
+    $responseRouteName = $responseRouteName ?? 'surat-keluar.index';
+    $requestKindLabel = $requestKindLabel ?? 'Surat Keluar';
 @endphp
 
 <div class="card overflow-hidden" data-request-panel>
@@ -18,7 +20,7 @@
                 </p>
                 <p class="mt-0.5 text-xs text-zinc-500">
                     Bidang menunggu nomor surat diterbitkan. Klik <span class="font-semibold">Tanggapi</span>
-                    untuk langsung mengisi formulir Tambah Surat Keluar, atau
+                    untuk langsung mengisi formulir Tambah {{ $requestKindLabel }}, atau
                     <span class="font-semibold">Batalkan</span> bila permintaan tidak dilanjutkan.
                 </p>
             </div>
@@ -81,7 +83,7 @@
 
                             <td class="px-4 py-2.5 align-top">
                                 <div class="flex items-center justify-center gap-1">
-                                    <a href="{{ route('surat-keluar.index', ['request_id' => $request->id]) }}"
+                                    <a href="{{ route($responseRouteName, ['request_id' => $request->id]) }}"
                                         title="Tanggapi permintaan"
                                         aria-label="Tanggapi permintaan nomor dari {{ $request->bidang_name }}"
                                         class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700">

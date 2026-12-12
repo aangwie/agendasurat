@@ -528,7 +528,9 @@ class TaskLetterTest extends TestCase
             ->assertDontSee('data-confirm-delete', escape: false)
             ->assertDontSee('data-task-modal', escape: false)
             ->assertDontSee('data-task-open="create"', escape: false)
-            ->assertSee('Anda hanya dapat melihat dan mencari surat tugas.')
+            ->assertSee('data-request-number-open', escape: false)
+            ->assertSee('data-request-number-modal', escape: false)
+            ->assertSee('Request Nomor Surat')
             ->assertSee('Hanya administrator yang dapat mengubah atau menghapus surat');
 
         $this->actingAs($this->adminUser())

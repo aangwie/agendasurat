@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\TaskLetterRequest;
+use App\Models\LetterNumberRequest;
 use App\Models\TaskLetter;
 use App\Models\User;
 use App\Services\WhatsappNotifier;
@@ -10,6 +11,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class TaskLetterController extends Controller
 {
@@ -61,6 +63,25 @@ class TaskLetterController extends Controller
                 ->first();
         }
 
+        // Tombol "Tanggapi" pada permintaan nomor surat tugas membuka formulir
+        // tambah dengan nomor kode dan perihal dari permintaan yang dipilih.
+        $responseRequest = null;
+
+        if ($user->isAdmin() && $request->filled('request_id')) {
+            $responseRequest = LetterNumberRequest::query()
+                ->with('user')
+                ->whereKey($request->integer('request_id'))
+                ->where('letter_type', LetterNumberRequest::TYPE_TASK)
+                ->pending()
+                ->first();
+
+            if ($responseRequest !== null) {
+                $openForm = 'create';
+                $openFormId = null;
+                $openLetter = null;
+            }
+        }
+
         $usedByYear = TaskLetter::query()
             ->select(['year', 'code', 'sub_code'])
             ->get()
@@ -93,8 +114,31 @@ class TaskLetterController extends Controller
             'openForm' => $openForm,
             'openFormId' => $openFormId,
             'openLetter' => $openLetter,
+            // Permintaan yang sedang ditanggapi (mengisi otomatis formulir tambah).
+            'responseRequest' => $responseRequest,
             // CRUD arsip surat bernomor hanya untuk administrator; akun lain read only.
             'canManage' => $user->canManageNumberedLetters(),
+            // Permintaan nomor surat tugas dari bidang (badge notifikasi admin).
+            'pendingRequests' => $user->isAdmin()
+                ? LetterNumberRequest::query()
+                    ->with('user')
+                    ->where('letter_type', LetterNumberRequest::TYPE_TASK)
+                    ->pending()
+                    ->orderBy('id')
+                    ->get()
+                : collect(),
+            'myRequests' => $user->isAdmin()
+                ? collect()
+                : LetterNumberRequest::query()
+                    ->with(['outgoingLetter', 'taskLetter'])
+                    ->where('letter_type', LetterNumberRequest::TYPE_TASK)
+                    ->where('user_id', $user->id)
+                    ->orderByDesc('id')
+                    ->limit(10)
+                    ->get(),
+            // Halaman tanggapi & label panel mengikuti jenis surat tugas.
+            'responseRouteName' => 'surat-tugas.index',
+            'requestKindLabel' => 'Surat Tugas',
         ];
 
         // Permintaan AJAX (datatable) hanya mengembalikan partial tabel.
@@ -126,9 +170,72 @@ class TaskLetterController extends Controller
             'bidang' => $validated['bidang'],
         ]);
 
+        $status = $this->statusMessage($letter, $this->notifier->notifyTaskLetter($letter));
+
+        $fulfilled = $this->fulfilLetterNumberRequest($letter, $request->user(), $validated['request_id'] ?? null);
+
+        if ($fulfilled !== null) {
+            $status .= ' '.$fulfilled;
+        }
+
         return redirect()
             ->route('surat-tugas.index')
-            ->with('status', $this->statusMessage($letter, $this->notifier->notifyTaskLetter($letter)));
+            ->with('status', trim($status));
+    }
+
+    /**
+     * Tandai permintaan nomor surat tugas yang cocok sebagai terpenuhi.
+     *
+     * Bila administrator menanggapi permintaan tertentu, ID permintaan itu yang
+     * dipakai. Tanpa ID, pencocokan memakai kode depan, uraian kegiatan, tanggal
+     * surat, dan kode bidang pemohon.
+     */
+    private function fulfilLetterNumberRequest(TaskLetter $letter, User $admin, ?int $requestId = null): ?string
+    {
+        $letterRequest = null;
+
+        if ($requestId !== null) {
+            $letterRequest = LetterNumberRequest::query()
+                ->with('user')
+                ->pending()
+                ->where('letter_type', LetterNumberRequest::TYPE_TASK)
+                ->whereKey($requestId)
+                ->first();
+        }
+
+        $letterRequest ??= LetterNumberRequest::query()
+            ->with('user')
+            ->pending()
+            ->where('letter_type', LetterNumberRequest::TYPE_TASK)
+            ->where('letter_prefix', $letter->letter_prefix)
+            ->where('subject', $letter->subject)
+            ->whereDate('letter_date', $letter->letter_date)
+            ->where('kode_bidang', $letter->kode_bidang)
+            ->orderBy('id')
+            ->first();
+
+        if ($letterRequest === null) {
+            return null;
+        }
+
+        $notice = $this->notifier->notifyLetterNumberFulfilled($letterRequest, $letter);
+
+        $letterRequest->forceFill([
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'task_letter_id' => $letter->id,
+            'fulfilled_at' => now(),
+            'fulfilled_by' => $admin->id,
+            'fulfilled_notify_status' => ($notice['ok'] ?? false) ? 'sent' : 'failed',
+            'fulfilled_notify_message' => $notice['message'] ?? null,
+        ])->save();
+
+        $message = "Permintaan nomor dari {$letterRequest->bidang_name} ditandai terpenuhi.";
+
+        if (filled($notice['message'] ?? null)) {
+            $message .= ' '.$notice['message'];
+        }
+
+        return $message;
     }
 
     /**
@@ -157,6 +264,10 @@ class TaskLetterController extends Controller
 
     /**
      * Hapus surat tugas.
+     *
+     * Riwayat permintaan nomor surat yang menerbitkan nomor ini ikut dihapus
+     * agar log "Permintaan Nomor Surat Saya" milik bidang tidak lagi
+     * menampilkan nomor surat yang sudah tidak ada.
      */
     public function destroy(Request $request, TaskLetter $taskLetter): RedirectResponse
     {
@@ -164,10 +275,24 @@ class TaskLetterController extends Controller
 
         $code = $taskLetter->fullCode();
 
-        $taskLetter->delete();
+        $removedRequests = DB::transaction(function () use ($taskLetter): int {
+            $removed = LetterNumberRequest::query()
+                ->where('task_letter_id', $taskLetter->id)
+                ->delete();
+
+            $taskLetter->delete();
+
+            return $removed;
+        });
+
+        $message = "Surat tugas {$code} berhasil dihapus.";
+
+        if ($removedRequests > 0) {
+            $message .= " {$removedRequests} riwayat permintaan nomor surat terkait juga dihapus.";
+        }
 
         return redirect()
             ->route('surat-tugas.index')
-            ->with('status', "Surat tugas {$code} berhasil dihapus.");
+            ->with('status', $message);
     }
 }

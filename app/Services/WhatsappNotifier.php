@@ -151,7 +151,7 @@ class WhatsappNotifier
      *
      * @return array{ok: bool, message: string}
      */
-    public function notifyLetterNumberFulfilled(LetterNumberRequest $request, OutgoingLetter $letter): array
+    public function notifyLetterNumberFulfilled(LetterNumberRequest $request, OutgoingLetter|TaskLetter $letter): array
     {
         if (! $this->enabled()) {
             return ['ok' => false, 'message' => 'Notifikasi WhatsApp dinonaktifkan.'];
@@ -193,8 +193,13 @@ class WhatsappNotifier
      */
     public function letterNumberRequestMessage(LetterNumberRequest $request): string
     {
+        $isTask = $request->letter_type === LetterNumberRequest::TYPE_TASK;
+        $menu = $isTask
+            ? 'menu Surat Tugas → Tambah Surat Tugas.'
+            : 'menu Surat Keluar → Tambah Surat Keluar.';
+
         $lines = [
-            '*Permintaan Nomor Surat Baru*',
+            $isTask ? '*Permintaan Nomor Surat Tugas Baru*' : '*Permintaan Nomor Surat Baru*',
             '',
             '*Nomor Kode:* '.$request->letter_prefix,
             '*Uraian Kegiatan:* '.$request->subject,
@@ -204,7 +209,7 @@ class WhatsappNotifier
             '*Diminta oleh:* '.($request->user?->name ?? '—'),
             '*Waktu:* '.$request->requestedAtLabel(),
             '',
-            'Terbitkan nomor surat melalui menu Surat Keluar → Tambah Surat Keluar.',
+            'Terbitkan nomor surat melalui '.$menu,
             (string) config('app.name', 'Agenda Surat'),
         ];
 
@@ -214,10 +219,13 @@ class WhatsappNotifier
     /**
      * Isi pesan pemberitahuan nomor surat terbit untuk bidang pemohon.
      */
-    public function letterNumberFulfilledMessage(LetterNumberRequest $request, OutgoingLetter $letter): string
+    public function letterNumberFulfilledMessage(LetterNumberRequest $request, OutgoingLetter|TaskLetter $letter): string
     {
+        $isTask = $request->letter_type === LetterNumberRequest::TYPE_TASK
+            || $letter instanceof TaskLetter;
+
         $lines = [
-            '*Nomor Surat Keluar Anda Sudah Terbit*',
+            $isTask ? '*Nomor Surat Tugas Anda Sudah Terbit*' : '*Nomor Surat Keluar Anda Sudah Terbit*',
             '',
             '*Nomor Surat:* '.$letter->fullCode(),
             '*Uraian Kegiatan:* '.$letter->subject,

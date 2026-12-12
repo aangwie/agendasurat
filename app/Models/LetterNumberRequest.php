@@ -37,6 +37,23 @@ class LetterNumberRequest extends Model
     public const STATUS_REJECTED = 'rejected';
 
     /**
+     * Permintaan nomor untuk surat keluar.
+     */
+    public const TYPE_OUTGOING = 'outgoing';
+
+    /**
+     * Permintaan nomor untuk surat tugas.
+     */
+    public const TYPE_TASK = 'task';
+
+    /**
+     * Daftar jenis surat yang dapat diminta nomornya.
+     *
+     * @var list<string>
+     */
+    public const TYPES = [self::TYPE_OUTGOING, self::TYPE_TASK];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -45,6 +62,7 @@ class LetterNumberRequest extends Model
         'user_id',
         'kode_bidang',
         'bidang_name',
+        'letter_type',
         'letter_prefix',
         'subject',
         'letter_date',
@@ -52,6 +70,7 @@ class LetterNumberRequest extends Model
         'notify_status',
         'notify_message',
         'outgoing_letter_id',
+        'task_letter_id',
         'fulfilled_notify_status',
         'fulfilled_notify_message',
         'fulfilled_at',
@@ -65,6 +84,7 @@ class LetterNumberRequest extends Model
      */
     protected $attributes = [
         'status' => self::STATUS_PENDING,
+        'letter_type' => self::TYPE_OUTGOING,
     ];
 
     /**
@@ -98,6 +118,24 @@ class LetterNumberRequest extends Model
     public function outgoingLetter(): BelongsTo
     {
         return $this->belongsTo(OutgoingLetter::class);
+    }
+
+    /**
+     * Surat tugas yang menerbitkan nomor untuk permintaan ini.
+     *
+     * @return BelongsTo<TaskLetter, $this>
+     */
+    public function taskLetter(): BelongsTo
+    {
+        return $this->belongsTo(TaskLetter::class);
+    }
+
+    /**
+     * Surat bernomor yang menerbitkan nomor untuk permintaan ini (bila ada).
+     */
+    public function fulfilledLetter(): OutgoingLetter|TaskLetter|null
+    {
+        return $this->outgoingLetter ?? $this->taskLetter;
     }
 
     /**
