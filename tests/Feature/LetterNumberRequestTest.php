@@ -378,4 +378,183 @@ class LetterNumberRequestTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('pending_count', 1);
     }
+
+    public function test_a_bidang_user_can_update_their_pending_request(): void
+    {
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        $this->actingAs($bidang)
+            ->putJson("/surat-keluar/permintaan-nomor/{$letterRequest->id}", [
+                'letter_prefix' => '800.1.2',
+                'subject' => 'Uraian Kegiatan Baru',
+                'letter_date' => '2026-03-04',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.letter_prefix', '800.1.2')
+            ->assertJsonPath('data.subject', 'Uraian Kegiatan Baru');
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'id' => $letterRequest->id,
+            'letter_prefix' => '800.1.2',
+            'subject' => 'Uraian Kegiatan Baru',
+            'status' => LetterNumberRequest::STATUS_PENDING,
+        ]);
+    }
+
+    public function test_a_bidang_user_cannot_update_or_delete_another_users_request(): void
+    {
+        $owner = $this->bidangUser();
+        $other = $this->bidangUser(['phone' => '628999999999']);
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $owner->id,
+            'letter_prefix' => '400.3.5',
+        ]);
+
+        $this->actingAs($other)
+            ->putJson("/surat-keluar/permintaan-nomor/{$letterRequest->id}", $this->payload())
+            ->assertForbidden();
+
+        $this->actingAs($other)
+            ->delete("/surat-keluar/permintaan-nomor/{$letterRequest->id}")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'id' => $letterRequest->id,
+            'letter_prefix' => '400.3.5',
+        ]);
+    }
+
+    public function test_a_fulfilled_request_cannot_be_edited_or_deleted(): void
+    {
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->fulfilled()->create([
+            'user_id' => $bidang->id,
+        ]);
+
+        $this->actingAs($bidang)
+            ->putJson("/surat-keluar/permintaan-nomor/{$letterRequest->id}", $this->payload())
+            ->assertForbidden();
+
+        $this->actingAs($bidang)
+            ->delete("/surat-keluar/permintaan-nomor/{$letterRequest->id}")
+            ->assertForbidden();
+    }
+
+    public function test_a_bidang_user_can_delete_their_request(): void
+    {
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+        ]);
+
+        $this->actingAs($bidang)
+            ->delete("/surat-keluar/permintaan-nomor/{$letterRequest->id}")
+            ->assertRedirect(route('surat-keluar.index'));
+
+        $this->assertDatabaseMissing('letter_number_requests', [
+            'id' => $letterRequest->id,
+        ]);
+    }
+
+    public function test_an_administrator_can_cancel_a_pending_request(): void
+    {
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->delete("/surat-keluar/permintaan-nomor/{$letterRequest->id}")
+            ->assertRedirect(route('surat-keluar.index'));
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'id' => $letterRequest->id,
+            'status' => LetterNumberRequest::STATUS_REJECTED,
+        ]);
+    }
+
+    public function test_the_respond_link_opens_the_create_form_with_prefilled_values(): void
+    {
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/surat-keluar?request_id='.$letterRequest->id)
+            ->assertOk()
+            ->assertSee('data-open-form="create"', escape: false)
+            ->assertSee('data-response-request', escape: false)
+            ->assertSee('&quot;letter_prefix&quot;:&quot;400.3.5&quot;', escape: false)
+            ->assertSee('&quot;subject&quot;:&quot;Undangan Rapat Koordinasi&quot;', escape: false)
+            ->assertSee('&quot;bidang_user_id&quot;:'.$bidang->id, escape: false);
+    }
+
+    public function test_responding_to_a_specific_request_fulfils_it_and_notifies_even_if_the_subject_changes(): void
+    {
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true, 'messageId' => 'MSG-3']),
+        ]);
+
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'kode_bidang' => '408.37.06',
+            'bidang_name' => $bidang->name,
+            'letter_prefix' => '400.3.5',
+            'subject' => 'Undangan Rapat Koordinasi',
+            'letter_date' => '2026-01-12',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/surat-keluar', [
+                'year' => 2026,
+                'month' => 1,
+                'code' => '00',
+                'sub_code' => '01',
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Perihal Diperbarui Administrator',
+                'letter_date' => '2026-01-12',
+                'bidang_user_id' => $bidang->id,
+                'request_id' => $letterRequest->id,
+            ])
+            ->assertRedirect(route('surat-keluar.index'))
+            ->assertSessionHasNoErrors();
+
+        $letter = OutgoingLetter::query()->firstOrFail();
+
+        $this->assertDatabaseHas('letter_number_requests', [
+            'id' => $letterRequest->id,
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'outgoing_letter_id' => $letter->id,
+            'fulfilled_notify_status' => 'sent',
+        ]);
+
+        Http::assertSent(function (Request $request) use ($letter): bool {
+            $message = (string) ($request['pesan'] ?? '');
+
+            return str_ends_with($request->url(), '/send')
+                && $request['nomor_penerima'] === '628123456789'
+                && str_contains($message, 'Nomor Surat Keluar Anda Sudah Terbit')
+                && str_contains($message, $letter->fullCode());
+        });
+    }
 }

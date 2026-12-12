@@ -134,6 +134,12 @@ Route::middleware('auth')->group(function () {
         ->name('surat-keluar.permintaan.store');
     Route::get('surat-keluar/permintaan-nomor', [LetterNumberRequestController::class, 'mine'])
         ->name('surat-keluar.permintaan.mine');
+    Route::put('surat-keluar/permintaan-nomor/{letterNumberRequest}', [LetterNumberRequestController::class, 'update'])
+        ->name('surat-keluar.permintaan.update');
+    // Pemohon menghapus permintaannya; administrator membatalkannya lewat rute
+    // yang sama (status menjadi ditolak).
+    Route::delete('surat-keluar/permintaan-nomor/{letterNumberRequest}', [LetterNumberRequestController::class, 'destroy'])
+        ->name('surat-keluar.permintaan.destroy');
 
     Route::get('surat-tugas', [TaskLetterController::class, 'index'])->name('surat-tugas.index');
 

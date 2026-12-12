@@ -363,7 +363,7 @@ onReady(() => {
             text: form.dataset.confirmText ?? 'Data yang dihapus tidak dapat dikembalikan.',
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonText: 'Ya, hapus',
+            confirmButtonText: form.dataset.confirmButton ?? 'Ya, hapus',
             cancelButtonText: 'Batal',
             confirmButtonColor: '#e11d48',
             cancelButtonColor: '#52525b',

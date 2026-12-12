@@ -28,6 +28,7 @@ export function initLetterNumberRequests() {
     }
 
     const storeUrl = modal.dataset.storeUrl;
+    const updateTemplate = modal.dataset.updateTemplate ?? '';
     const bidangName = modal.dataset.bidangName ?? '';
     const kodeBidang = (modal.dataset.kodeBidang ?? '').trim();
     const defaultDate = modal.dataset.defaultDate ?? '';
@@ -36,14 +37,23 @@ export function initLetterNumberRequests() {
         return;
     }
 
-    const openPopup = async () => {
+    /**
+     * @param {{id?: number, letter_prefix?: string, subject?: string, letter_date?: string, update_url?: string}|null} request
+     */
+    const openPopup = async (request = null) => {
+        const isEdit = Boolean(request?.id);
+        const initialPrefix = escapeHtml(request?.letter_prefix ?? '');
+        const initialSubject = escapeHtml(request?.subject ?? '');
+        const initialDate = escapeHtml(request?.letter_date ?? defaultDate);
+
         const { value: formValues } = await window.Swal.fire({
-            title: 'Request Nomor Surat',
+            title: isEdit ? 'Edit Permintaan Nomor Surat' : 'Request Nomor Surat',
             width: '34rem',
             html: `
                 <p class="mb-4 text-left text-xs leading-relaxed text-zinc-500">
-                    Nomor surat akan diterbitkan oleh administrator. Anda akan menerima
-                    notifikasi WhatsApp setelah nomornya terbit.
+                    ${isEdit
+                        ? 'Perbarui nomor kode, uraian kegiatan, atau tanggal surat selama nomor belum diterbitkan.'
+                        : 'Nomor surat akan diterbitkan oleh administrator. Anda akan menerima notifikasi WhatsApp setelah nomornya terbit.'}
                 </p>
 
                 <div class="space-y-3 text-left">
@@ -52,7 +62,8 @@ export function initLetterNumberRequests() {
                             Nomor Kode <span class="text-rose-500">*</span>
                         </label>
                         <input id="request-letter-prefix" class="swal2-input form-input"
-                            placeholder="Contoh: 800.1.11.1 atau 400.3.5" autocomplete="off">
+                            placeholder="Contoh: 800.1.11.1 atau 400.3.5" autocomplete="off"
+                            value="${initialPrefix}">
                     </div>
 
                     <div>
@@ -60,7 +71,7 @@ export function initLetterNumberRequests() {
                             Uraian Kegiatan <span class="text-rose-500">*</span>
                         </label>
                         <textarea id="request-subject" rows="3" class="swal2-textarea form-input"
-                            maxlength="255" placeholder="Ringkasan kegiatan surat"></textarea>
+                            maxlength="255" placeholder="Ringkasan kegiatan surat">${initialSubject}</textarea>
                     </div>
 
                     <div>
@@ -68,7 +79,7 @@ export function initLetterNumberRequests() {
                             Tanggal Surat <span class="text-rose-500">*</span>
                         </label>
                         <input id="request-letter-date" type="date" class="swal2-input form-input"
-                            value="${escapeHtml(defaultDate)}">
+                            value="${initialDate}">
                     </div>
 
                     <div>
@@ -84,7 +95,7 @@ export function initLetterNumberRequests() {
             `,
             focusConfirm: false,
             showCancelButton: true,
-            confirmButtonText: 'Kirim Permintaan',
+            confirmButtonText: isEdit ? 'Simpan Perubahan' : 'Kirim Permintaan',
             cancelButtonText: 'Batal',
             confirmButtonColor: '#e11d48',
             cancelButtonColor: '#52525b',
@@ -129,15 +140,19 @@ export function initLetterNumberRequests() {
             return;
         }
 
+        const endpoint = isEdit
+            ? (request.update_url || updateTemplate.replace('__ID__', String(request.id)))
+            : storeUrl;
+
         try {
             window.Swal.fire({
-                title: 'Mengirim permintaan…',
+                title: isEdit ? 'Menyimpan perubahan…' : 'Mengirim permintaan…',
                 allowOutsideClick: false,
                 didOpen: () => window.Swal.showLoading(),
             });
 
-            const response = await fetch(storeUrl, {
-                method: 'POST',
+            const response = await fetch(endpoint, {
+                method: isEdit ? 'PUT' : 'POST',
                 headers: {
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
@@ -166,8 +181,11 @@ export function initLetterNumberRequests() {
             if (!response.ok) {
                 window.Swal.fire({
                     icon: 'error',
-                    title: 'Gagal mengirim',
-                    text: data?.message ?? 'Permintaan nomor surat gagal dikirim. Coba lagi.',
+                    title: isEdit ? 'Gagal menyimpan' : 'Gagal mengirim',
+                    text: data?.message
+                        ?? (isEdit
+                            ? 'Perubahan permintaan gagal disimpan. Coba lagi.'
+                            : 'Permintaan nomor surat gagal dikirim. Coba lagi.'),
                     confirmButtonColor: '#e11d48',
                     customClass: SWAL_STYLE,
                 });
@@ -177,7 +195,7 @@ export function initLetterNumberRequests() {
 
             window.Swal.fire({
                 icon: 'success',
-                title: 'Permintaan terkirim',
+                title: isEdit ? 'Permintaan diperbarui' : 'Permintaan terkirim',
                 text: data?.message ?? 'Administrator akan menerbitkan nomor surat Anda.',
                 confirmButtonText: 'Muat ulang',
                 confirmButtonColor: '#e11d48',
@@ -191,7 +209,9 @@ export function initLetterNumberRequests() {
             window.Swal.fire({
                 icon: 'error',
                 title: 'Koneksi bermasalah',
-                text: 'Permintaan nomor surat gagal dikirim. Periksa jaringan lalu coba lagi.',
+                text: isEdit
+                    ? 'Perubahan permintaan gagal disimpan. Periksa jaringan lalu coba lagi.'
+                    : 'Permintaan nomor surat gagal dikirim. Periksa jaringan lalu coba lagi.',
                 confirmButtonColor: '#e11d48',
                 customClass: SWAL_STYLE,
             });
@@ -199,6 +219,26 @@ export function initLetterNumberRequests() {
     };
 
     document.addEventListener('click', (event) => {
+        const editButton = event.target.closest('[data-request-number-edit]');
+
+        if (editButton) {
+            event.preventDefault();
+
+            let payload = null;
+
+            try {
+                payload = JSON.parse(editButton.dataset.requestPayload ?? '{}');
+            } catch (error) {
+                payload = null;
+            }
+
+            if (payload?.id) {
+                openPopup(payload);
+            }
+
+            return;
+        }
+
         if (event.target.closest('[data-request-number-open]')) {
             event.preventDefault();
             openPopup();

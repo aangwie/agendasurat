@@ -81,6 +81,10 @@ class OutgoingLetterRequest extends FormRequest
                 $year,
             ),
             'subject' => trim((string) $this->input('subject')),
+            // Permintaan nomor surat yang sedang ditanggapi (bila ada).
+            'request_id' => filled($this->input('request_id'))
+                ? (int) $this->input('request_id')
+                : null,
         ]);
     }
 
@@ -133,6 +137,7 @@ class OutgoingLetterRequest extends FormRequest
         $rules += [
             'year' => ['required', 'integer', 'between:'.OutgoingLetter::MIN_YEAR.','.OutgoingLetter::MAX_YEAR],
             'month' => ['required', 'integer', 'between:1,12'],
+            'request_id' => ['nullable', 'integer'],
             'code' => [
                 'required',
                 'string',

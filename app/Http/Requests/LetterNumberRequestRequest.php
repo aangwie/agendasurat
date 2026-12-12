@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\LetterNumberRequest;
 use Illuminate\Foundation\Http\FormRequest;
 
 class LetterNumberRequestRequest extends FormRequest
@@ -12,9 +13,15 @@ class LetterNumberRequestRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user();
+        $letterRequest = $this->route('letterNumberRequest');
 
         // Permintaan nomor surat hanya untuk akun non-administrator: administrator
-        // menerbitkan nomor sendiri lewat formulir Surat Keluar.
+        // menerbitkan nomor sendiri lewat formulir Surat Keluar. Saat mengubah,
+        // hanya pemohon yang masih menunggu nomor yang diizinkan.
+        if ($letterRequest instanceof LetterNumberRequest) {
+            return $user !== null && $letterRequest->canBeEditedBy($user);
+        }
+
         return $user !== null && ! $user->isAdmin();
     }
 

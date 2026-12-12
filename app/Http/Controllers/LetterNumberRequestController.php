@@ -6,6 +6,7 @@ use App\Http\Requests\LetterNumberRequestRequest;
 use App\Models\LetterNumberRequest;
 use App\Services\WhatsappNotifier;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class LetterNumberRequestController extends Controller
@@ -72,6 +73,49 @@ class LetterNumberRequestController extends Controller
             'data' => $requests,
             'pending_count' => $this->pendingCountFor($request),
         ]);
+    }
+
+    /**
+     * Perbarui permintaan nomor surat milik pemohon (khusus non-administrator).
+     */
+    public function update(LetterNumberRequestRequest $request, LetterNumberRequest $letterNumberRequest): JsonResponse
+    {
+        $letterNumberRequest->fill($request->validated())->save();
+
+        return response()->json([
+            'message' => 'Permintaan nomor surat berhasil diperbarui.',
+            'data' => $this->payload($letterNumberRequest->fresh()),
+            'pending_count' => $this->pendingCountFor($request),
+        ]);
+    }
+
+    /**
+     * Hapus permintaan milik pemohon, atau batalkan permintaan oleh administrator.
+     *
+     * Administrator membatalkan permintaan yang masih menunggu nomor sehingga
+     * statusnya menjadi "Ditolak"; pemohon benar-benar menghapus permintaannya.
+     */
+    public function destroy(Request $request, LetterNumberRequest $letterNumberRequest): RedirectResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user !== null && $letterNumberRequest->canBeDeletedBy($user), 403);
+
+        if ($user->isAdmin()) {
+            $letterNumberRequest->forceFill([
+                'status' => LetterNumberRequest::STATUS_REJECTED,
+            ])->save();
+
+            return redirect()
+                ->route('surat-keluar.index')
+                ->with('status', "Permintaan nomor surat dari {$letterNumberRequest->bidang_name} dibatalkan.");
+        }
+
+        $letterNumberRequest->delete();
+
+        return redirect()
+            ->route('surat-keluar.index')
+            ->with('status', 'Permintaan nomor surat berhasil dihapus.');
     }
 
     /**

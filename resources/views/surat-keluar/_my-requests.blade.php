@@ -12,8 +12,8 @@
             <div>
                 <p class="text-sm font-bold text-zinc-900">Permintaan Nomor Surat Saya</p>
                 <p class="mt-0.5 text-xs text-zinc-500">
-                    Nomor surat diterbitkan oleh administrator. Anda akan menerima notifikasi WhatsApp
-                    setelah nomornya terbit.
+                    Nomor surat diterbitkan oleh administrator. Selama masih menunggu, permintaan
+                    dapat diedit atau dihapus. Anda akan menerima notifikasi WhatsApp setelah nomornya terbit.
                 </p>
             </div>
         </div>
@@ -56,9 +56,42 @@
                         </p>
                     </div>
 
-                    <span class="badge shrink-0 {{ $styles[$request->status] ?? 'bg-zinc-100 text-zinc-600' }}">
-                        {{ $request->statusLabel() }}
-                    </span>
+                    <div class="flex shrink-0 items-center gap-1.5">
+                        <span class="badge shrink-0 {{ $styles[$request->status] ?? 'bg-zinc-100 text-zinc-600' }}">
+                            {{ $request->statusLabel() }}
+                        </span>
+
+                        @if ($request->isPending())
+                            <button type="button" title="Edit permintaan"
+                                aria-label="Edit permintaan nomor surat {{ $request->letter_prefix }}"
+                                data-request-number-edit="{{ $request->id }}"
+                                data-request-payload="{{ json_encode([
+                                    'id' => $request->id,
+                                    'letter_prefix' => $request->letter_prefix,
+                                    'subject' => $request->subject,
+                                    'letter_date' => $request->letter_date?->format('Y-m-d'),
+                                    'update_url' => route('surat-keluar.permintaan.update', $request),
+                                ]) }}"
+                                class="grid size-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-amber-500 hover:text-white">
+                                <x-icon name="pencil-square" class="size-4" />
+                            </button>
+
+                            <form method="POST" action="{{ route('surat-keluar.permintaan.destroy', $request) }}"
+                                data-confirm-delete data-confirm-button="Ya, hapus"
+                                data-confirm-title="Hapus permintaan nomor surat?"
+                                data-confirm-text="Permintaan nomor surat {{ $request->letter_prefix }} ({{ $request->subject }}) akan dihapus permanen."
+                                class="inline-flex">
+                                @csrf
+                                @method('DELETE')
+
+                                <button type="submit" title="Hapus permintaan"
+                                    aria-label="Hapus permintaan nomor surat {{ $request->letter_prefix }}"
+                                    class="grid size-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-rose-600 hover:text-white">
+                                    <x-icon name="trash" class="size-4" />
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 </li>
             @endforeach
         </ul>

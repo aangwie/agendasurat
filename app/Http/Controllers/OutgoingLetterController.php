@@ -62,6 +62,24 @@ class OutgoingLetterController extends Controller
                 ->first();
         }
 
+        // Tombol "Tanggapi" pada permintaan nomor surat membuka formulir tambah
+        // dengan nomor kode dan perihal dari permintaan yang dipilih.
+        $responseRequest = null;
+
+        if ($user->isAdmin() && $request->filled('request_id')) {
+            $responseRequest = LetterNumberRequest::query()
+                ->with('user')
+                ->whereKey($request->integer('request_id'))
+                ->pending()
+                ->first();
+
+            if ($responseRequest !== null) {
+                $openForm = 'create';
+                $openFormId = null;
+                $openLetter = null;
+            }
+        }
+
         $usedByYear = OutgoingLetter::query()
             ->select(['year', 'code', 'sub_code'])
             ->get()
@@ -94,6 +112,8 @@ class OutgoingLetterController extends Controller
             'openForm' => $openForm,
             'openFormId' => $openFormId,
             'openLetter' => $openLetter,
+            // Permintaan yang sedang ditanggapi (mengisi otomatis formulir tambah).
+            'responseRequest' => $responseRequest,
             // CRUD arsip surat bernomor hanya untuk administrator; akun lain read only.
             'canManage' => $user->canManageNumberedLetters(),
             // Permintaan nomor surat dari bidang (badge notifikasi untuk admin).
@@ -149,7 +169,7 @@ class OutgoingLetterController extends Controller
 
         $status = $this->statusMessage($letter, $this->notifier->notifyOutgoingLetter($letter));
 
-        $fulfilled = $this->fulfilLetterNumberRequest($letter, $request->user());
+        $fulfilled = $this->fulfilLetterNumberRequest($letter, $request->user(), $validated['request_id'] ?? null);
 
         if ($fulfilled !== null) {
             $status .= ' '.$fulfilled;
@@ -163,13 +183,24 @@ class OutgoingLetterController extends Controller
     /**
      * Tandai permintaan nomor surat yang cocok sebagai terpenuhi.
      *
-     * Pencocokan memakai kode depan, uraian kegiatan, tanggal surat, dan kode
-     * bidang pemohon. Bila ada beberapa permintaan identik, yang paling awal
-     * dipilih agar antrean tetap adil.
+     * Bila administrator menanggapi permintaan tertentu, ID permintaan itu yang
+     * dipakai. Tanpa ID, pencocokan memakai kode depan, uraian kegiatan, tanggal
+     * surat, dan kode bidang pemohon. Bila ada beberapa permintaan identik, yang
+     * paling awal dipilih agar antrean tetap adil.
      */
-    private function fulfilLetterNumberRequest(OutgoingLetter $letter, User $admin): ?string
+    private function fulfilLetterNumberRequest(OutgoingLetter $letter, User $admin, ?int $requestId = null): ?string
     {
-        $letterRequest = LetterNumberRequest::query()
+        $letterRequest = null;
+
+        if ($requestId !== null) {
+            $letterRequest = LetterNumberRequest::query()
+                ->with('user')
+                ->pending()
+                ->whereKey($requestId)
+                ->first();
+        }
+
+        $letterRequest ??= LetterNumberRequest::query()
             ->with('user')
             ->pending()
             ->where('letter_prefix', $letter->letter_prefix)

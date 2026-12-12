@@ -129,6 +129,29 @@ class LetterNumberRequest extends Model
     }
 
     /**
+     * Pemohon boleh mengubah permintaannya selama masih menunggu nomor.
+     */
+    public function canBeEditedBy(User $user): bool
+    {
+        return ! $user->isAdmin()
+            && $this->user_id === $user->id
+            && $this->isPending();
+    }
+
+    /**
+     * Pemohon boleh menghapus permintaannya selama masih menunggu nomor;
+     * administrator boleh membatalkan permintaan yang masih menunggu nomor.
+     */
+    public function canBeDeletedBy(User $user): bool
+    {
+        if (! $this->isPending()) {
+            return false;
+        }
+
+        return $user->isAdmin() || $this->user_id === $user->id;
+    }
+
+    /**
      * Label status untuk ditampilkan pada halaman.
      */
     public function statusLabel(): string

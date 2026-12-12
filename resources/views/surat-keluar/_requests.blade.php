@@ -17,8 +17,9 @@
                     </span>
                 </p>
                 <p class="mt-0.5 text-xs text-zinc-500">
-                    Bidang menunggu nomor surat diterbitkan. Terbitkan lewat tombol Tambah Surat Keluar
-                    dengan kode, uraian, tanggal, dan bidang yang sama.
+                    Bidang menunggu nomor surat diterbitkan. Klik <span class="font-semibold">Tanggapi</span>
+                    untuk langsung mengisi formulir Tambah Surat Keluar, atau
+                    <span class="font-semibold">Batalkan</span> bila permintaan tidak dilanjutkan.
                 </p>
             </div>
         </div>
@@ -30,7 +31,7 @@
         </p>
     @else
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[52rem] text-left text-sm">
+            <table class="w-full min-w-[60rem] text-left text-sm">
                 <caption class="sr-only">Permintaan nomor surat dari bidang</caption>
 
                 <thead class="border-b border-zinc-100 bg-white text-[10px] tracking-wider text-zinc-500 uppercase">
@@ -40,6 +41,7 @@
                         <th scope="col" class="w-32 px-4 py-2.5 font-semibold">Tanggal</th>
                         <th scope="col" class="w-40 px-4 py-2.5 font-semibold">Kode Bidang</th>
                         <th scope="col" class="w-32 px-4 py-2.5 font-semibold">Diminta</th>
+                        <th scope="col" class="w-48 px-4 py-2.5 text-center font-semibold">Aksi</th>
                     </tr>
                 </thead>
 
@@ -75,6 +77,35 @@
 
                             <td class="px-4 py-2.5 align-top whitespace-nowrap text-[11px] text-zinc-400">
                                 {{ $request->created_at?->locale('id')->diffForHumans() }}
+                            </td>
+
+                            <td class="px-4 py-2.5 align-top">
+                                <div class="flex items-center justify-center gap-1">
+                                    <a href="{{ route('surat-keluar.index', ['request_id' => $request->id]) }}"
+                                        title="Tanggapi permintaan"
+                                        aria-label="Tanggapi permintaan nomor dari {{ $request->bidang_name }}"
+                                        class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-700">
+                                        <x-icon name="check-circle" class="size-3.5" />
+                                        Tanggapi
+                                    </a>
+
+                                    <form method="POST"
+                                        action="{{ route('surat-keluar.permintaan.destroy', $request) }}"
+                                        data-confirm-delete data-confirm-button="Ya, batalkan"
+                                        data-confirm-title="Batalkan permintaan nomor surat?"
+                                        data-confirm-text="Permintaan nomor surat dari {{ $request->bidang_name }} ({{ $request->letter_prefix }}) akan ditandai dibatalkan. Pemohon tidak menerima nomor surat dari permintaan ini."
+                                        class="inline-flex">
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <button type="submit" title="Batalkan permintaan"
+                                            aria-label="Batalkan permintaan nomor dari {{ $request->bidang_name }}"
+                                            class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-600 hover:text-white">
+                                            <x-icon name="x-mark" class="size-3.5" />
+                                            Batalkan
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @endforeach
