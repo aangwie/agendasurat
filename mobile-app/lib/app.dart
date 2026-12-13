@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/config/app_config.dart';
+import 'core/navigation/app_navigator.dart';
 import 'core/state/app_scope.dart';
 import 'core/state/app_services.dart';
 import 'core/state/session_controller.dart';
@@ -27,6 +28,7 @@ class AgendaSuratApp extends StatelessWidget {
 
           return MaterialApp(
             title: AppConfig.appName,
+            navigatorKey: AppNavigator.key,
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
             darkTheme: AppTheme.dark(),

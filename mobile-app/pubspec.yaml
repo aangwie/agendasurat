@@ -1,7 +1,7 @@
 name: agenda_surat_mobile
 description: "Aplikasi Android Agenda Surat - sinkron dengan server Laravel Agenda Surat."
 publish_to: "none"
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -16,6 +16,8 @@ dependencies:
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.0
   file_picker: ^13.6.1
+  image_picker: ^1.2.4
+  flutter_local_notifications: ^23.0.4
 
 dev_dependencies:
   flutter_test:

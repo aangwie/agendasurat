@@ -208,6 +208,9 @@ class WhatsappNotifier
             '*Bidang:* '.($request->bidang_name ?: '—'),
             '*Diminta oleh:* '.($request->user?->name ?? '—'),
             '*Waktu:* '.$request->requestedAtLabel(),
+            '*Lampiran:* '.($request->hasStoredAttachment()
+                ? $request->attachmentLabel().' (buka di aplikasi/web)'
+                : 'Tidak ada'),
             '',
             'Terbitkan nomor surat melalui '.$menu,
             (string) config('app.name', 'Agenda Surat'),

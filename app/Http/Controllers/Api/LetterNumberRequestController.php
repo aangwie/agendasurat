@@ -8,6 +8,10 @@ use App\Models\LetterNumberRequest;
 use App\Services\WhatsappNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Permintaan nomor surat untuk aplikasi Android.
@@ -66,6 +70,9 @@ class LetterNumberRequestController extends Controller
     {
         $user = $request->user();
         $validated = $request->validated();
+        $attachment = $request->file('attachment');
+
+        unset($validated['attachment'], $validated['remove_attachment']);
 
         $letterRequest = LetterNumberRequest::create([
             'user_id' => $user->id,
@@ -77,6 +84,10 @@ class LetterNumberRequestController extends Controller
             'letter_date' => $validated['letter_date'],
             'status' => LetterNumberRequest::STATUS_PENDING,
         ]);
+
+        if ($attachment instanceof UploadedFile) {
+            $this->storeAttachment($letterRequest, $attachment);
+        }
 
         // Notifikasi WhatsApp ke administrator (kegagalan tidak membatalkan request).
         $notice = $this->notifier->notifyLetterNumberRequest($letterRequest);
@@ -105,7 +116,19 @@ class LetterNumberRequestController extends Controller
      */
     public function update(LetterNumberRequestRequest $request, LetterNumberRequest $letterNumberRequest): JsonResponse
     {
-        $letterNumberRequest->fill($request->validated())->save();
+        $validated = $request->validated();
+        $attachment = $request->file('attachment');
+        $removeAttachment = (bool) ($validated['remove_attachment'] ?? false);
+
+        unset($validated['attachment'], $validated['remove_attachment']);
+
+        $letterNumberRequest->fill($validated)->save();
+
+        if ($attachment instanceof UploadedFile) {
+            $this->storeAttachment($letterNumberRequest, $attachment);
+        } elseif ($removeAttachment) {
+            $this->removeAttachment($letterNumberRequest);
+        }
 
         return response()->json([
             'message' => 'Permintaan nomor surat berhasil diperbarui.',
@@ -130,6 +153,7 @@ class LetterNumberRequestController extends Controller
         $isAdmin = $user->isAdmin();
         $bidangName = $letterNumberRequest->bidang_name;
 
+        $letterNumberRequest->deleteAttachment();
         $letterNumberRequest->delete();
 
         return response()->json([
@@ -190,7 +214,61 @@ class LetterNumberRequestController extends Controller
             'status_label' => $request->statusLabel(),
             'requested_at_label' => $request->requestedAtLabel(),
             'letter_number' => $request->fulfilledLetter()?->fullCode(),
+            'attachment_name' => $request->hasStoredAttachment() ? $request->attachmentLabel() : null,
+            'attachment_kind' => $request->hasStoredAttachment() ? $request->attachmentPreviewKind() : null,
+            'attachment_url' => $request->hasStoredAttachment()
+                ? URL::temporarySignedRoute(
+                    'api.permintaan-nomor.lampiran',
+                    now()->addMinutes(60),
+                    ['letterNumberRequest' => $request->id],
+                    absolute: false,
+                )
+                : null,
         ];
+    }
+
+    /**
+     * Tampilkan lampiran permintaan lewat tautan bertanda tangan (tanpa token).
+     */
+    public function attachment(LetterNumberRequest $letterNumberRequest): StreamedResponse
+    {
+        abort_unless($letterNumberRequest->hasStoredAttachment(), 404, 'Permintaan ini tidak memiliki lampiran.');
+
+        $disk = Storage::disk(LetterNumberRequest::ATTACHMENT_DISK);
+        $path = (string) $letterNumberRequest->attachment_path;
+
+        $headers = [
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=600',
+        ];
+
+        return $disk->response($path, $letterNumberRequest->attachmentLabel(), $headers, 'inline');
+    }
+
+    /**
+     * Simpan lampiran permintaan (mengganti lampiran lama bila ada).
+     */
+    private function storeAttachment(LetterNumberRequest $letterRequest, UploadedFile $file): void
+    {
+        $letterRequest->deleteAttachment();
+
+        $letterRequest->forceFill([
+            'attachment_path' => $file->store('letter-number-requests', LetterNumberRequest::ATTACHMENT_DISK),
+            'attachment_name' => $file->getClientOriginalName(),
+        ])->save();
+    }
+
+    /**
+     * Hapus lampiran permintaan dari disk dan database.
+     */
+    private function removeAttachment(LetterNumberRequest $letterRequest): void
+    {
+        $letterRequest->deleteAttachment();
+
+        $letterRequest->forceFill([
+            'attachment_path' => null,
+            'attachment_name' => null,
+        ])->save();
     }
 
     /**

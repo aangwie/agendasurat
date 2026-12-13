@@ -10,7 +10,9 @@ use App\Models\TaskLetter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ApiLetterNumberRequestTest extends TestCase
@@ -258,6 +260,59 @@ class ApiLetterNumberRequestTest extends TestCase
             ->getJson('/api/v1/permintaan-nomor?letter_type=task')
             ->assertOk()
             ->assertJsonCount(0, 'data');
+    }
+
+    public function test_a_bidang_user_can_upload_and_open_a_request_attachment_from_the_api(): void
+    {
+        Storage::fake(LetterNumberRequest::ATTACHMENT_DISK);
+
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true, 'messageId' => 'MSG-API-ATT']),
+        ]);
+
+        $bidang = $this->bidangUser();
+        User::factory()->admin()->create(['phone' => '6281222222222']);
+
+        $this->withToken($this->tokenFor($bidang))
+            ->withHeaders(['Accept' => 'application/json'])
+            ->post('/api/v1/permintaan-nomor', $this->requestPayload([
+                'letter_type' => LetterNumberRequest::TYPE_TASK,
+                'attachment' => UploadedFile::fake()->image('surat-tugas.png', 640, 480),
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('data.attachment_name', 'surat-tugas.png')
+            ->assertJsonPath('data.attachment_kind', 'image')
+            ->assertJsonStructure(['data' => ['attachment_url']]);
+
+        $request = LetterNumberRequest::query()->firstOrFail();
+
+        Storage::disk(LetterNumberRequest::ATTACHMENT_DISK)->assertExists($request->attachment_path);
+
+        // Tautan bertanda tangan pada respons API dapat dibuka tanpa token.
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'api.permintaan-nomor.lampiran',
+            now()->addMinutes(10),
+            ['letterNumberRequest' => $request->id],
+            absolute: false,
+        );
+
+        $this->get($url)->assertOk();
+    }
+
+    public function test_the_api_rejects_unsupported_request_attachments(): void
+    {
+        Storage::fake(LetterNumberRequest::ATTACHMENT_DISK);
+
+        $bidang = $this->bidangUser();
+
+        $this->withToken($this->tokenFor($bidang))
+            ->withHeaders(['Accept' => 'application/json'])
+            ->post('/api/v1/permintaan-nomor', $this->requestPayload([
+                'attachment' => UploadedFile::fake()->create('dokumen.docx', 20, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('attachment');
     }
 
     public function test_creating_a_task_letter_with_a_request_id_fulfils_the_request_and_notifies_the_bidang(): void

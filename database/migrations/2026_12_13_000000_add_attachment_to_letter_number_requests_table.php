@@ -1,0 +1,32 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     *
+     * Lampiran bersifat opsional: pemohon dapat mengunggah gambar surat
+     * (foto kamera / berkas gambar) atau PDF sebagai pendukung permintaan.
+     */
+    public function up(): void
+    {
+        Schema::table('letter_number_requests', function (Blueprint $table) {
+            $table->string('attachment_path')->nullable()->after('letter_date');
+            $table->string('attachment_name')->nullable()->after('attachment_path');
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::table('letter_number_requests', function (Blueprint $table) {
+            $table->dropColumn(['attachment_path', 'attachment_name']);
+        });
+    }
+};

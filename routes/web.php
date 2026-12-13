@@ -140,6 +140,8 @@ Route::middleware('auth')->group(function () {
     // yang sama (permintaan ikut dihapus dari sisi pemohon).
     Route::delete('surat-keluar/permintaan-nomor/{letterNumberRequest}', [LetterNumberRequestController::class, 'destroy'])
         ->name('surat-keluar.permintaan.destroy');
+    Route::get('surat-keluar/permintaan-nomor/{letterNumberRequest}/lampiran', [LetterNumberRequestController::class, 'attachment'])
+        ->name('surat-keluar.permintaan.lampiran');
 
     Route::get('surat-tugas', [TaskLetterController::class, 'index'])->name('surat-tugas.index');
 

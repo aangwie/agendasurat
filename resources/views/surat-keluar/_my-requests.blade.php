@@ -54,6 +54,15 @@
                                     {{ $fulfilledLetter->fullCode() }}
                                 </span>
                             @endif
+                            @if ($request->hasStoredAttachment())
+                                &middot;
+                                <a href="{{ route('surat-keluar.permintaan.lampiran', $request) }}"
+                                    target="_blank" rel="noopener"
+                                    class="font-semibold text-sky-600 underline decoration-dotted underline-offset-2 hover:text-sky-700"
+                                    title="Buka lampiran surat">
+                                    Lampiran: {{ $request->attachmentLabel() }}
+                                </a>
+                            @endif
                         </p>
                     </div>
 
@@ -71,6 +80,7 @@
                                     'letter_prefix' => $request->letter_prefix,
                                     'subject' => $request->subject,
                                     'letter_date' => $request->letter_date?->format('Y-m-d'),
+                                    'attachment_name' => $request->hasStoredAttachment() ? $request->attachmentLabel() : null,
                                     'update_url' => route('surat-keluar.permintaan.update', $request),
                                 ]) }}"
                                 class="grid size-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-amber-500 hover:text-white">

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Permintaan nomor surat keluar dari bidang non-administrator.
@@ -54,6 +55,11 @@ class LetterNumberRequest extends Model
     public const TYPES = [self::TYPE_OUTGOING, self::TYPE_TASK];
 
     /**
+     * Disk penyimpanan lampiran permintaan (privat, diunduh lewat controller).
+     */
+    public const ATTACHMENT_DISK = 'local';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -66,6 +72,8 @@ class LetterNumberRequest extends Model
         'letter_prefix',
         'subject',
         'letter_date',
+        'attachment_path',
+        'attachment_name',
         'status',
         'notify_status',
         'notify_message',
@@ -229,5 +237,77 @@ class LetterNumberRequest extends Model
     public function requestedAtLabel(): string
     {
         return $this->created_at?->locale('id')->translatedFormat('j F Y, H:i') ?? '—';
+    }
+
+    /**
+     * Apakah permintaan memiliki lampiran berkas.
+     */
+    public function hasAttachment(): bool
+    {
+        return filled($this->attachment_path);
+    }
+
+    /**
+     * Apakah lampiran tersimpan DAN berkasnya benar-benar ada di disk.
+     */
+    public function hasStoredAttachment(): bool
+    {
+        if (! $this->hasAttachment()) {
+            return false;
+        }
+
+        return Storage::disk(self::ATTACHMENT_DISK)->exists((string) $this->attachment_path);
+    }
+
+    /**
+     * Nama berkas lampiran yang ditampilkan ke pengguna.
+     */
+    public function attachmentLabel(): string
+    {
+        return (string) ($this->attachment_name ?: basename((string) $this->attachment_path));
+    }
+
+    /**
+     * MIME type berkas lampiran (null bila berkas tidak tersedia).
+     */
+    public function attachmentMimeType(): ?string
+    {
+        if (! $this->hasAttachment()) {
+            return null;
+        }
+
+        $disk = Storage::disk(self::ATTACHMENT_DISK);
+        $path = (string) $this->attachment_path;
+
+        return $disk->exists($path) ? $disk->mimeType($path) : null;
+    }
+
+    /**
+     * Jenis lampiran: "image", "pdf", atau "other".
+     */
+    public function attachmentPreviewKind(): string
+    {
+        $mime = (string) $this->attachmentMimeType();
+        $extension = strtolower(pathinfo($this->attachmentLabel(), PATHINFO_EXTENSION));
+
+        return match (true) {
+            str_starts_with($mime, 'image/') => 'image',
+            $mime === 'application/pdf' => 'pdf',
+            in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true) => 'image',
+            $extension === 'pdf' => 'pdf',
+            default => 'other',
+        };
+    }
+
+    /**
+     * Hapus berkas lampiran dari disk (sebelum mengganti/menghapus permintaan).
+     */
+    public function deleteAttachment(): void
+    {
+        if (! $this->hasAttachment()) {
+            return;
+        }
+
+        Storage::disk(self::ATTACHMENT_DISK)->delete((string) $this->attachment_path);
     }
 }

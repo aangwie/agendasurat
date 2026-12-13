@@ -36,6 +36,10 @@ class LetterNumberRequestRequest extends FormRequest
             'subject' => trim((string) $this->input('subject')),
         ];
 
+        if ($this->has('remove_attachment')) {
+            $data['remove_attachment'] = $this->boolean('remove_attachment');
+        }
+
         // Jenis surat hanya ditentukan saat membuat permintaan; saat mengubah,
         // jenis surat yang sudah tersimpan tidak ikut berubah.
         if (! $this->route('letterNumberRequest') instanceof LetterNumberRequest) {
@@ -62,6 +66,9 @@ class LetterNumberRequestRequest extends FormRequest
             ],
             'subject' => ['required', 'string', 'max:255'],
             'letter_date' => ['required', 'date'],
+            // Lampiran surat opsional: gambar (foto kamera) atau PDF.
+            'attachment' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
+            'remove_attachment' => ['nullable', 'boolean'],
         ];
 
         if (! $this->route('letterNumberRequest') instanceof LetterNumberRequest) {
@@ -86,6 +93,11 @@ class LetterNumberRequestRequest extends FormRequest
             'subject.max' => 'Uraian kegiatan maksimal 255 karakter.',
             'letter_date.required' => 'Tanggal surat wajib diisi.',
             'letter_date.date' => 'Tanggal surat tidak valid.',
+            'attachment.file' => 'Lampiran gagal diunggah. Silakan pilih ulang berkas.',
+            'attachment.mimes' => 'Lampiran harus berupa PDF atau gambar (JPG, PNG, WEBP).',
+            'attachment.max' => 'Ukuran lampiran maksimal 10 MB.',
+            'attachment.uploaded' => 'Lampiran gagal diunggah. Batas ukuran berkas pada server hosting '
+                .'kemungkinan lebih kecil dari ukuran berkas ini.',
         ];
     }
 
@@ -100,6 +112,7 @@ class LetterNumberRequestRequest extends FormRequest
             'letter_prefix' => 'nomor kode surat',
             'subject' => 'uraian kegiatan',
             'letter_date' => 'tanggal surat',
+            'attachment' => 'lampiran surat',
         ];
     }
 }

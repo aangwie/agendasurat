@@ -6,10 +6,13 @@ plugins {
 
 android {
     namespace = "id.go.agendasurat.mobile"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 membutuhkan compileSdk 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Diperlukan flutter_local_notifications (Java 8+ API desugaring).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -39,4 +42,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

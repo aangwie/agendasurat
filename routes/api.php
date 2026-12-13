@@ -44,6 +44,12 @@ Route::prefix('v1')->group(function () {
         ->middleware('signed:relative')
         ->name('api.surat-masuk.cetak');
 
+    // Lampiran permintaan nomor surat dibuka dari browser ponsel (tautan
+    // bertanda tangan berumur pendek, tanpa header Authorization).
+    Route::get('permintaan-nomor/{letterNumberRequest}/lampiran', [LetterNumberRequestController::class, 'attachment'])
+        ->middleware('signed:relative')
+        ->name('api.permintaan-nomor.lampiran');
+
     Route::middleware('api.token')->group(function () {
         Route::get('auth/me', [AuthController::class, 'me'])->name('api.auth.me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('api.auth.logout');

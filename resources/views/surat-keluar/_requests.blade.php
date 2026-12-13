@@ -60,6 +60,14 @@
                                 <p class="line-clamp-2 max-w-[22rem] font-medium text-zinc-800">
                                     {{ $request->subject }}
                                 </p>
+                                @if ($request->hasStoredAttachment())
+                                    <a href="{{ route('surat-keluar.permintaan.lampiran', $request) }}"
+                                        target="_blank" rel="noopener"
+                                        class="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 hover:text-sky-700">
+                                        <x-icon name="paper-clip" class="size-3.5" />
+                                        Lihat lampiran ({{ $request->attachmentLabel() }})
+                                    </a>
+                                @endif
                             </td>
 
                             <td class="px-4 py-2.5 align-top whitespace-nowrap text-zinc-600">

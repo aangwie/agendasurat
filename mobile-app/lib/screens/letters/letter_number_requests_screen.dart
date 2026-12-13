@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/state/app_scope.dart';
 import '../../core/theme/app_colors.dart';
@@ -156,6 +157,67 @@ class _LetterNumberRequestsScreenState extends State<LetterNumberRequestsScreen>
     }
   }
 
+  Future<void> _openAttachment(LetterNumberRequest request) async {
+    final url = request.attachmentUrl;
+
+    if (url == null || url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lampiran tidak tersedia.')),
+      );
+
+      return;
+    }
+
+    final uri = Uri.tryParse(url);
+
+    if (uri == null) {
+      return;
+    }
+
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lampiran tidak dapat dibuka.')),
+      );
+    }
+  }
+
+  Widget _attachmentBadge(ThemeData theme, LetterNumberRequest request) {
+    final isPdf = (request.attachmentName ?? '').toLowerCase().endsWith('.pdf');
+
+    return InkWell(
+      onTap: () => _openAttachment(request),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
+              size: 15,
+              color: AppColors.sky600,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                request.attachmentName ?? 'Lampiran',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.sky600,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = _isAdmin
@@ -301,6 +363,10 @@ class _LetterNumberRequestsScreenState extends State<LetterNumberRequestsScreen>
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
           ),
+          if (request.hasAttachment) ...<Widget>[
+            const SizedBox(height: 4),
+            _attachmentBadge(theme, request),
+          ],
           const SizedBox(height: 10),
           Row(
             children: <Widget>[
@@ -403,6 +469,10 @@ class _LetterNumberRequestsScreenState extends State<LetterNumberRequestsScreen>
               ),
             ],
           ),
+          if (request.hasAttachment) ...<Widget>[
+            const SizedBox(height: 4),
+            _attachmentBadge(theme, request),
+          ],
           if (request.letterNumber != null) ...<Widget>[
             const SizedBox(height: 6),
             Row(

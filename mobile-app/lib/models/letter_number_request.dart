@@ -17,6 +17,9 @@ class LetterNumberRequest {
     this.letterDate,
     this.kodeBidang,
     this.letterNumber,
+    this.attachmentName,
+    this.attachmentKind,
+    this.attachmentUrl,
   });
 
   factory LetterNumberRequest.fromJson(Map<String, dynamic> json) {
@@ -34,6 +37,9 @@ class LetterNumberRequest {
       statusLabel: asStringOr(json['status_label'], 'Menunggu nomor'),
       requestedAtLabel: asStringOr(json['requested_at_label'], '—'),
       letterNumber: asString(json['letter_number']),
+      attachmentName: asString(json['attachment_name']),
+      attachmentKind: asString(json['attachment_kind']),
+      attachmentUrl: asString(json['attachment_url']),
     );
   }
 
@@ -50,6 +56,12 @@ class LetterNumberRequest {
   final String statusLabel;
   final String requestedAtLabel;
   final String? letterNumber;
+  final String? attachmentName;
+  final String? attachmentKind;
+  final String? attachmentUrl;
+
+  bool get hasAttachment =>
+      attachmentName != null && attachmentName!.trim().isNotEmpty;
 
   bool get isPending => status == 'pending';
 

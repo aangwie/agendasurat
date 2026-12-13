@@ -46,6 +46,10 @@ export function initLetterNumberRequests() {
         const initialPrefix = escapeHtml(request?.letter_prefix ?? '');
         const initialSubject = escapeHtml(request?.subject ?? '');
         const initialDate = escapeHtml(request?.letter_date ?? defaultDate);
+        const existingAttachment = isEdit ? (request?.attachment_name ?? '') : '';
+        const hadAttachment = existingAttachment !== '';
+
+        let attachmentFile = null;
 
         const { value: formValues } = await window.Swal.fire({
             title: isEdit ? 'Edit Permintaan Nomor Surat' : 'Request Nomor Surat',
@@ -84,6 +88,29 @@ export function initLetterNumberRequests() {
                     </div>
 
                     <div>
+                        <p class="form-label">Lampiran Surat <span class="font-normal text-zinc-400">(opsional)</span></p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700">
+                                <span>Pilih Gambar/PDF</span>
+                                <input id="request-attachment" type="file"
+                                    accept="image/*,application/pdf" class="sr-only">
+                            </label>
+                            <label class="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700">
+                                <span>Ambil Foto</span>
+                                <input id="request-attachment-camera" type="file"
+                                    accept="image/*" capture="environment" class="sr-only">
+                            </label>
+                        </div>
+                        <p id="request-attachment-name" class="mt-1 text-[11px] text-zinc-500"></p>
+                        ${hadAttachment
+                            ? `<label class="mt-2 flex items-center gap-2 text-xs text-rose-600">
+                                <input id="request-remove-attachment" type="checkbox">
+                                Hapus lampiran lama (${escapeHtml(existingAttachment)})
+                            </label>`
+                            : ''}
+                    </div>
+
+                    <div>
                         <p class="form-label">Bidang</p>
                         <div class="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-700">
                             <span class="min-w-0 truncate font-medium">${escapeHtml(bidangName)}</span>
@@ -102,10 +129,94 @@ export function initLetterNumberRequests() {
             cancelButtonColor: '#52525b',
             reverseButtons: true,
             customClass: SWAL_STYLE,
+            didOpen: () => {
+                const storageInput = document.getElementById('request-attachment');
+                const cameraInput = document.getElementById('request-attachment-camera');
+                const nameLabel = document.getElementById('request-attachment-name');
+                const removeCheckbox = document.getElementById('request-remove-attachment');
+
+                const describe = (file) => {
+                    if (nameLabel === null) {
+                        return;
+                    }
+
+                    if (file) {
+                        const sizeKb = Math.max(1, Math.ceil(file.size / 1024));
+
+                        nameLabel.textContent = `${file.name} (${sizeKb} KB)`;
+
+                        return;
+                    }
+
+                    nameLabel.textContent = hadAttachment
+                        ? `Lampiran lama: ${existingAttachment}`
+                        : 'Belum ada lampiran.';
+                };
+
+                const chooseFile = (file) => {
+                    attachmentFile = file;
+                    describe(file);
+                };
+
+                describe(null);
+
+                storageInput?.addEventListener('change', () => {
+                    const file = storageInput.files?.[0] ?? null;
+
+                    if (file) {
+                        if (cameraInput) {
+                            cameraInput.value = '';
+                        }
+
+                        if (removeCheckbox) {
+                            removeCheckbox.checked = false;
+                        }
+
+                        chooseFile(file);
+                    }
+                });
+
+                cameraInput?.addEventListener('change', () => {
+                    const file = cameraInput.files?.[0] ?? null;
+
+                    if (file) {
+                        if (storageInput) {
+                            storageInput.value = '';
+                        }
+
+                        if (removeCheckbox) {
+                            removeCheckbox.checked = false;
+                        }
+
+                        chooseFile(file);
+                    }
+                });
+
+                removeCheckbox?.addEventListener('change', () => {
+                    if (removeCheckbox.checked) {
+                        attachmentFile = null;
+
+                        if (storageInput) {
+                            storageInput.value = '';
+                        }
+
+                        if (cameraInput) {
+                            cameraInput.value = '';
+                        }
+
+                        if (nameLabel) {
+                            nameLabel.textContent = 'Lampiran lama akan dihapus.';
+                        }
+                    } else {
+                        describe(null);
+                    }
+                });
+            },
             preConfirm: () => {
                 const letterPrefix = document.getElementById('request-letter-prefix')?.value.trim() ?? '';
                 const subject = document.getElementById('request-subject')?.value.trim() ?? '';
                 const letterDate = document.getElementById('request-letter-date')?.value ?? '';
+                const removeCheckbox = document.getElementById('request-remove-attachment');
 
                 if (letterPrefix === '') {
                     window.Swal.showValidationMessage('Nomor kode surat wajib diisi.');
@@ -133,14 +244,19 @@ export function initLetterNumberRequests() {
                     return false;
                 }
 
-                const values = { letter_prefix: letterPrefix, subject, letter_date: letterDate };
+                if (attachmentFile && attachmentFile.size > 10 * 1024 * 1024) {
+                    window.Swal.showValidationMessage('Ukuran lampiran maksimal 10 MB.');
 
-                // Jenis surat hanya dikirim saat membuat permintaan baru.
-                if (!isEdit) {
-                    values.letter_type = letterType;
+                    return false;
                 }
 
-                return values;
+                return {
+                    letter_prefix: letterPrefix,
+                    subject,
+                    letter_date: letterDate,
+                    file: attachmentFile,
+                    remove_attachment: Boolean(removeCheckbox?.checked),
+                };
             },
         });
 
@@ -152,6 +268,27 @@ export function initLetterNumberRequests() {
             ? (request.update_url || updateTemplate.replace('__ID__', String(request.id)))
             : storeUrl;
 
+        const formData = new FormData();
+        formData.append('letter_prefix', formValues.letter_prefix);
+        formData.append('subject', formValues.subject);
+        formData.append('letter_date', formValues.letter_date);
+
+        // Jenis surat hanya dikirim saat membuat permintaan baru.
+        if (!isEdit) {
+            formData.append('letter_type', letterType);
+        } else {
+            // PHP tidak mengurai berkas pada PUT multipart; gunakan POST + _method.
+            formData.append('_method', 'PUT');
+        }
+
+        if (formValues.remove_attachment) {
+            formData.append('remove_attachment', '1');
+        }
+
+        if (formValues.file instanceof File) {
+            formData.append('attachment', formValues.file);
+        }
+
         try {
             window.Swal.fire({
                 title: isEdit ? 'Menyimpan perubahan…' : 'Mengirim permintaan…',
@@ -160,14 +297,13 @@ export function initLetterNumberRequests() {
             });
 
             const response = await fetch(endpoint, {
-                method: isEdit ? 'PUT' : 'POST',
+                method: 'POST',
                 headers: {
                     Accept: 'application/json',
-                    'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
                 credentials: 'same-origin',
-                body: JSON.stringify(formValues),
+                body: formData,
             });
 
             const data = await response.json().catch(() => ({}));

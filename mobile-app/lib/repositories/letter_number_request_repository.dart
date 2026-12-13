@@ -25,16 +25,23 @@ class LetterNumberRequestRepository {
     required String letterPrefix,
     required String subject,
     required DateTime letterDate,
+    String? attachmentPath,
   }) async {
-    final json = await _api.post(
-      '/api/v1/permintaan-nomor',
-      body: <String, dynamic>{
-        'letter_type': module.requestType,
-        'letter_prefix': letterPrefix.trim(),
-        'subject': subject.trim(),
-        'letter_date': toApiDate(letterDate),
-      },
-    );
+    final fields = <String, dynamic>{
+      'letter_type': module.requestType,
+      'letter_prefix': letterPrefix.trim(),
+      'subject': subject.trim(),
+      'letter_date': toApiDate(letterDate),
+    };
+
+    final json = attachmentPath == null
+        ? await _api.post('/api/v1/permintaan-nomor', body: fields)
+        : await _api.multipart(
+            'POST',
+            '/api/v1/permintaan-nomor',
+            fields: fields,
+            files: <String, String>{'attachment': attachmentPath},
+          );
 
     return LetterNumberRequest.fromJson(asMap(json['data']));
   }
@@ -44,15 +51,29 @@ class LetterNumberRequestRepository {
     required String letterPrefix,
     required String subject,
     required DateTime letterDate,
+    String? attachmentPath,
+    bool removeAttachment = false,
   }) async {
-    final json = await _api.put(
-      '/api/v1/permintaan-nomor/$id',
-      body: <String, dynamic>{
-        'letter_prefix': letterPrefix.trim(),
-        'subject': subject.trim(),
-        'letter_date': toApiDate(letterDate),
-      },
-    );
+    final fields = <String, dynamic>{
+      'letter_prefix': letterPrefix.trim(),
+      'subject': subject.trim(),
+      'letter_date': toApiDate(letterDate),
+    };
+
+    if (removeAttachment) {
+      fields['remove_attachment'] = '1';
+    }
+
+    final json = attachmentPath == null && !removeAttachment
+        ? await _api.put('/api/v1/permintaan-nomor/$id', body: fields)
+        : await _api.multipart(
+            'POST',
+            '/api/v1/permintaan-nomor/$id',
+            fields: <String, dynamic>{...fields, '_method': 'PUT'},
+            files: attachmentPath == null
+                ? const <String, String>{}
+                : <String, String>{'attachment': attachmentPath},
+          );
 
     return LetterNumberRequest.fromJson(asMap(json['data']));
   }

@@ -9,7 +9,9 @@ use App\Models\TaskLetter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class LetterNumberRequestTest extends TestCase
@@ -920,5 +922,132 @@ class LetterNumberRequestTest extends TestCase
             ->assertOk()
             ->assertJsonMissing(['id' => $outgoing->id])
             ->assertJsonMissing(['id' => $task->id]);
+    }
+
+    public function test_a_bidang_user_can_attach_a_letter_image_when_requesting_a_number(): void
+    {
+        Storage::fake(LetterNumberRequest::ATTACHMENT_DISK);
+
+        Http::fake([
+            'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
+            'gateway.billnesia.com/send' => Http::response(['success' => true, 'messageId' => 'MSG-ATT-1']),
+        ]);
+
+        $bidang = $this->bidangUser();
+        $this->adminRecipient();
+
+        $this->actingAs($bidang)
+            ->post('/surat-keluar/permintaan-nomor', $this->payload([
+                'letter_type' => LetterNumberRequest::TYPE_OUTGOING,
+                'attachment' => UploadedFile::fake()->image('surat-keluar.jpg', 800, 600),
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('data.attachment_name', 'surat-keluar.jpg')
+            ->assertJsonPath('data.attachment_kind', 'image');
+
+        $letterRequest = LetterNumberRequest::query()->firstOrFail();
+
+        $this->assertNotNull($letterRequest->attachment_path);
+        Storage::disk(LetterNumberRequest::ATTACHMENT_DISK)->assertExists($letterRequest->attachment_path);
+
+        // Administrator dapat membuka lampiran dari panel permintaan.
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('surat-keluar.permintaan.lampiran', $letterRequest))
+            ->assertOk();
+
+        // Pemohon sendiri juga dapat membukanya.
+        $this->actingAs($bidang)
+            ->get(route('surat-keluar.permintaan.lampiran', $letterRequest))
+            ->assertOk();
+
+        // Bidang lain tidak boleh membuka lampiran.
+        $this->actingAs($this->bidangUser(['phone' => '628999999999']))
+            ->get(route('surat-keluar.permintaan.lampiran', $letterRequest))
+            ->assertForbidden();
+    }
+
+    public function test_a_bidang_user_can_replace_and_remove_a_request_attachment(): void
+    {
+        Storage::fake(LetterNumberRequest::ATTACHMENT_DISK);
+
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'attachment_path' => UploadedFile::fake()->image('lama.jpg')->store('letter-number-requests', LetterNumberRequest::ATTACHMENT_DISK),
+            'attachment_name' => 'lama.jpg',
+        ]);
+
+        $this->actingAs($bidang)
+            ->post('/surat-keluar/permintaan-nomor/'.$letterRequest->id, [
+                '_method' => 'PUT',
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Uraian Baru',
+                'letter_date' => '2026-01-12',
+                'attachment' => UploadedFile::fake()->create('pengganti.pdf', 120, 'application/pdf'),
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.attachment_name', 'pengganti.pdf')
+            ->assertJsonPath('data.attachment_kind', 'pdf');
+
+        $letterRequest->refresh();
+        Storage::disk(LetterNumberRequest::ATTACHMENT_DISK)->assertExists($letterRequest->attachment_path);
+
+        $this->actingAs($bidang)
+            ->post('/surat-keluar/permintaan-nomor/'.$letterRequest->id, [
+                '_method' => 'PUT',
+                'letter_prefix' => '400.3.5',
+                'subject' => 'Uraian Baru',
+                'letter_date' => '2026-01-12',
+                'remove_attachment' => '1',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.attachment_name', null);
+
+        $this->assertNull($letterRequest->fresh()->attachment_path);
+    }
+
+    public function test_deleting_a_request_also_removes_its_attachment(): void
+    {
+        Storage::fake(LetterNumberRequest::ATTACHMENT_DISK);
+
+        $bidang = $this->bidangUser();
+        $path = UploadedFile::fake()->image('surat.jpg')->store('letter-number-requests', LetterNumberRequest::ATTACHMENT_DISK);
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'attachment_path' => $path,
+            'attachment_name' => 'surat.jpg',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->delete("/surat-keluar/permintaan-nomor/{$letterRequest->id}")
+            ->assertRedirect(route('surat-keluar.index'));
+
+        Storage::disk(LetterNumberRequest::ATTACHMENT_DISK)->assertMissing($path);
+    }
+
+    public function test_an_oversized_or_unsupported_attachment_is_rejected(): void
+    {
+        Storage::fake(LetterNumberRequest::ATTACHMENT_DISK);
+
+        $bidang = $this->bidangUser();
+
+        $this->actingAs($bidang)
+            ->withHeaders(['Accept' => 'application/json'])
+            ->post('/surat-keluar/permintaan-nomor', $this->payload([
+                'attachment' => UploadedFile::fake()->create('virus.exe', 10, 'application/octet-stream'),
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('attachment');
+
+        $this->actingAs($bidang)
+            ->withHeaders(['Accept' => 'application/json'])
+            ->post('/surat-keluar/permintaan-nomor', $this->payload([
+                'attachment' => UploadedFile::fake()->create('besar.pdf', 11000, 'application/pdf'),
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('attachment');
     }
 }
