@@ -1,6 +1,8 @@
 @php
     $mine = $myRequests ?? collect();
     $pendingCount = $mine->where('status', \App\Models\LetterNumberRequest::STATUS_PENDING)->count();
+    // ID tanggapan yang baru dibuka pada kunjungan ini (ditandai "Baru").
+    $unreadResponseIds = $unreadResponseIds ?? [];
 @endphp
 
 <div class="card overflow-hidden" data-my-request-panel>
@@ -18,12 +20,21 @@
             </div>
         </div>
 
-        @if ($pendingCount > 0)
-            <span
-                class="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-amber-700 ring-1 ring-amber-200">
-                {{ $pendingCount }} menunggu
-            </span>
-        @endif
+        <div class="flex shrink-0 flex-col items-end gap-1">
+            @if (count($unreadResponseIds) > 0)
+                <span
+                    class="rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-white shadow-sm shadow-emerald-900/20">
+                    {{ count($unreadResponseIds) }} tanggapan baru
+                </span>
+            @endif
+
+            @if ($pendingCount > 0)
+                <span
+                    class="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap text-amber-700 ring-1 ring-amber-200">
+                    {{ $pendingCount }} menunggu
+                </span>
+            @endif
+        </div>
     </div>
 
     @if ($mine->isEmpty())
@@ -67,6 +78,11 @@
                     </div>
 
                     <div class="flex shrink-0 items-center gap-1.5">
+                        @if (in_array($request->id, $unreadResponseIds, true))
+                            <span class="badge shrink-0 bg-emerald-600 text-white"
+                                title="Tanggapan baru dari administrator">Baru</span>
+                        @endif
+
                         <span class="badge shrink-0 {{ $styles[$request->status] ?? 'bg-zinc-100 text-zinc-600' }}">
                             {{ $request->statusLabel() }}
                         </span>

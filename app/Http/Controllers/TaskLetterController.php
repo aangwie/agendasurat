@@ -40,6 +40,12 @@ class TaskLetterController extends Controller
 
         $user = $request->user();
 
+        // Membuka halaman ini menandai tanggapan nomor surat sebagai terbaca,
+        // sehingga balon notifikasi sidebar untuk pemohon ikut hilang.
+        $unreadResponseIds = $user->isAdmin() || $request->ajax()
+            ? []
+            : LetterNumberRequest::markResponsesRead($user, LetterNumberRequest::TYPE_TASK)->all();
+
         $letters = TaskLetter::query()
             ->with('user')
             ->search($search)
@@ -137,6 +143,8 @@ class TaskLetterController extends Controller
                     ->orderByDesc('id')
                     ->limit(10)
                     ->get(),
+            // Tanggapan nomor surat yang baru dibuka pada kunjungan ini (penanda "Baru").
+            'unreadResponseIds' => $unreadResponseIds,
             // Halaman tanggapi & label panel mengikuti jenis surat tugas.
             'responseRouteName' => 'surat-tugas.index',
             'requestKindLabel' => 'Surat Tugas',

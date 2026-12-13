@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -83,6 +84,7 @@ class LetterNumberRequest extends Model
         'fulfilled_notify_message',
         'fulfilled_at',
         'fulfilled_by',
+        'response_read_at',
     ];
 
     /**
@@ -105,6 +107,7 @@ class LetterNumberRequest extends Model
         return [
             'letter_date' => 'date',
             'fulfilled_at' => 'datetime',
+            'response_read_at' => 'datetime',
         ];
     }
 
@@ -177,6 +180,76 @@ class LetterNumberRequest extends Model
     public function scopeVisibleToOwner(Builder $query): void
     {
         $query->where('status', '<>', self::STATUS_REJECTED);
+    }
+
+    /**
+     * Batasi kueri pada tanggapan nomor surat yang belum dibaca pemohon.
+     *
+     * Dipakai balon notifikasi sidebar: pemohon melihat jumlah nomor surat yang
+     * sudah diterbitkan administrator tetapi belum sempat dibuka.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeUnreadResponse(Builder $query): void
+    {
+        $query->where('status', self::STATUS_FULFILLED)
+            ->whereNull('response_read_at');
+    }
+
+    /**
+     * Jumlah notifikasi sidebar per jenis surat.
+     *
+     * Administrator melihat permintaan yang masih menunggu nomor, sedangkan
+     * akun bidang melihat tanggapan nomor surat yang belum dibaca.
+     *
+     * @return array{outgoing: int, task: int}
+     */
+    public static function sidebarBadges(?User $user): array
+    {
+        $counts = ['outgoing' => 0, 'task' => 0];
+
+        if ($user === null) {
+            return $counts;
+        }
+
+        $query = self::query();
+
+        if ($user->isAdmin()) {
+            $query->pending();
+        } else {
+            $query->where('user_id', $user->id)->unreadResponse();
+        }
+
+        $totals = $query
+            ->selectRaw('letter_type, count(*) as aggregate')
+            ->groupBy('letter_type')
+            ->pluck('aggregate', 'letter_type');
+
+        foreach (self::TYPES as $type) {
+            $counts[$type] = (int) ($totals[$type] ?? 0);
+        }
+
+        return $counts;
+    }
+
+    /**
+     * Tandai tanggapan nomor surat milik pemohon sebagai sudah dibaca.
+     *
+     * @return Collection<int, int> ID permintaan yang baru saja ditandai terbaca.
+     */
+    public static function markResponsesRead(User $user, string $letterType): Collection
+    {
+        $ids = self::query()
+            ->where('user_id', $user->id)
+            ->where('letter_type', $letterType)
+            ->unreadResponse()
+            ->pluck('id');
+
+        if ($ids->isNotEmpty()) {
+            self::query()->whereKey($ids)->update(['response_read_at' => now()]);
+        }
+
+        return $ids;
     }
 
     /**

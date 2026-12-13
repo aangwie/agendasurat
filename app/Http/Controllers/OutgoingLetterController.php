@@ -40,6 +40,12 @@ class OutgoingLetterController extends Controller
 
         $user = $request->user();
 
+        // Membuka halaman ini menandai tanggapan nomor surat sebagai terbaca,
+        // sehingga balon notifikasi sidebar untuk pemohon ikut hilang.
+        $unreadResponseIds = $user->isAdmin() || $request->ajax()
+            ? []
+            : LetterNumberRequest::markResponsesRead($user, LetterNumberRequest::TYPE_OUTGOING)->all();
+
         $letters = OutgoingLetter::query()
             ->with('user')
             ->search($search)
@@ -137,6 +143,8 @@ class OutgoingLetterController extends Controller
                     ->orderByDesc('id')
                     ->limit(10)
                     ->get(),
+            // Tanggapan nomor surat yang baru dibuka pada kunjungan ini (penanda "Baru").
+            'unreadResponseIds' => $unreadResponseIds,
         ];
 
         // Permintaan AJAX (datatable) hanya mengembalikan partial tabel.

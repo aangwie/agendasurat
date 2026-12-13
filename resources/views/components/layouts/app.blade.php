@@ -2,6 +2,18 @@
 
 @php
     $user = auth()->user();
+    $isAdmin = $user?->isAdmin() ?? false;
+
+    // Balon notifikasi menu surat: administrator melihat jumlah permintaan yang
+    // menunggu nomor, akun bidang melihat jumlah tanggapan nomor yang belum dibaca.
+    $letterNumberBadges = \App\Models\LetterNumberRequest::sidebarBadges($user);
+
+    // Angka besar diringkas agar balon tetap rapi di sidebar.
+    $badgeLabel = static fn (int $count): ?string => match (true) {
+        $count <= 0 => null,
+        $count > 99 => '99+',
+        default => (string) $count,
+    };
 
     $navigation = [
         [
@@ -14,8 +26,18 @@
             'label' => 'Manajemen Surat',
             'items' => [
                 ['title' => 'Surat Masuk', 'icon' => 'inbox', 'route' => 'surat-masuk.index'],
-                ['title' => 'Surat Keluar', 'icon' => 'paper-airplane', 'route' => 'surat-keluar.index'],
-                ['title' => 'Surat Tugas', 'icon' => 'clipboard-document-list', 'route' => 'surat-tugas.index'],
+                [
+                    'title' => 'Surat Keluar',
+                    'icon' => 'paper-airplane',
+                    'route' => 'surat-keluar.index',
+                    'badge' => $badgeLabel($letterNumberBadges['outgoing']),
+                ],
+                [
+                    'title' => 'Surat Tugas',
+                    'icon' => 'clipboard-document-list',
+                    'route' => 'surat-tugas.index',
+                    'badge' => $badgeLabel($letterNumberBadges['task']),
+                ],
                 // SK Kadis hanya untuk administrator.
                 ['title' => 'SK Kadis', 'icon' => 'document-text', 'route' => 'sk-kadis.index', 'adminOnly' => true],
                 ['title' => 'Agenda', 'icon' => 'calendar', 'route' => 'agenda.index'],
@@ -38,8 +60,6 @@
             ],
         ],
     ];
-
-    $isAdmin = $user?->isAdmin() ?? false;
 
     // Sembunyikan grup menu sistem bagi pengguna selain admin.
     $navigation = array_values(array_filter(
@@ -146,7 +166,7 @@
                     <div class="space-y-1">
                         @foreach ($group['items'] as $item)
                             <x-nav-link :href="route($item['route'])" :icon="$item['icon']" :label="$item['title']"
-                                :active="$isActive($item['route'])">
+                                :badge="$item['badge'] ?? null" :active="$isActive($item['route'])">
                                 {{ $item['title'] }}
                             </x-nav-link>
                         @endforeach
