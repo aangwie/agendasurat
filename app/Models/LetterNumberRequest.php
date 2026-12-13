@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\LetterNumberRequestFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -84,7 +84,6 @@ class LetterNumberRequest extends Model
         'fulfilled_notify_message',
         'fulfilled_at',
         'fulfilled_by',
-        'response_read_at',
     ];
 
     /**
@@ -107,7 +106,6 @@ class LetterNumberRequest extends Model
         return [
             'letter_date' => 'date',
             'fulfilled_at' => 'datetime',
-            'response_read_at' => 'datetime',
         ];
     }
 
@@ -183,25 +181,14 @@ class LetterNumberRequest extends Model
     }
 
     /**
-     * Batasi kueri pada tanggapan nomor surat yang belum dibaca pemohon.
-     *
-     * Dipakai balon notifikasi sidebar: pemohon melihat jumlah nomor surat yang
-     * sudah diterbitkan administrator tetapi belum sempat dibuka.
-     *
-     * @param  Builder<self>  $query
-     */
-    public function scopeUnreadResponse(Builder $query): void
-    {
-        $query->where('status', self::STATUS_FULFILLED)
-            ->whereNull('response_read_at');
-    }
-
-    /**
      * Rincian notifikasi sidebar per jenis surat.
      *
-     * Balon sidebar menampilkan jumlah permintaan yang diajukan (masih menunggu
-     * nomor) ditambah yang sudah disetujui (nomor terbit). Administrator melihat
-     * seluruh permintaan, sedangkan akun bidang hanya melihat permintaannya sendiri.
+     * Balon sidebar menghitung permintaan nomor yang belum dilihat pengguna:
+     * permintaan baru (masih menunggu nomor) dan nomor yang baru diterbitkan.
+     * Setelah menunya dibuka, angka kembali nol dan balonnya hilang.
+     *
+     * Administrator melihat seluruh permintaan, sedangkan akun bidang hanya
+     * melihat permintaannya sendiri.
      *
      * @return array<string, array{pending: int, fulfilled: int, total: int}>
      */
@@ -217,31 +204,42 @@ class LetterNumberRequest extends Model
             return $badges;
         }
 
-        $query = self::query()
-            ->whereIn('status', [self::STATUS_PENDING, self::STATUS_FULFILLED]);
+        $isAdmin = $user->isAdmin();
+        $seenByType = LetterNumberRequestView::seenAtMany($user);
 
-        if (! $user->isAdmin()) {
-            $query->where('user_id', $user->id);
-        }
+        foreach ($seenByType as $type => $seenAt) {
+            $query = self::query()
+                ->where('letter_type', $type)
+                ->whereIn('status', [self::STATUS_PENDING, self::STATUS_FULFILLED]);
 
-        $rows = $query
-            ->selectRaw('letter_type, status, count(*) as aggregate')
-            ->groupBy('letter_type', 'status')
-            ->get();
-
-        foreach ($rows as $row) {
-            $type = (string) $row->letter_type;
-
-            if (! isset($badges[$type])) {
-                continue;
+            if (! $isAdmin) {
+                $query->where('user_id', $user->id);
             }
 
-            $aggregate = (int) $row->aggregate;
-            $status = (string) $row->status;
+            // Hanya permintaan yang masuk (atau nomornya terbit) setelah
+            // kunjungan terakhir yang masih dianggap belum dilihat.
+            if ($seenAt !== null) {
+                $query->where(function (Builder $query) use ($seenAt, $isAdmin): void {
+                    $query->where('created_at', '>', $seenAt);
 
-            if (array_key_exists($status, $badges[$type])) {
-                $badges[$type][$status] += $aggregate;
-                $badges[$type]['total'] += $aggregate;
+                    if (! $isAdmin) {
+                        $query->orWhere('fulfilled_at', '>', $seenAt);
+                    }
+                });
+            }
+
+            $counts = $query
+                ->selectRaw('status, count(*) as aggregate')
+                ->groupBy('status')
+                ->pluck('aggregate', 'status');
+
+            foreach ($counts as $status => $aggregate) {
+                if (! array_key_exists($status, $badges[$type])) {
+                    continue;
+                }
+
+                $badges[$type][$status] = (int) $aggregate;
+                $badges[$type]['total'] += (int) $aggregate;
             }
         }
 
@@ -263,23 +261,22 @@ class LetterNumberRequest extends Model
     }
 
     /**
-     * Tandai tanggapan nomor surat milik pemohon sebagai sudah dibaca.
+     * Permintaan pemohon yang nomornya baru terbit sejak kunjungan terakhir.
      *
-     * @return Collection<int, int> ID permintaan yang baru saja ditandai terbaca.
+     * Dipakai penanda "Baru" pada daftar permintaan milik pemohon.
+     *
+     * @return list<int> ID permintaan yang nomornya baru terbit.
      */
-    public static function markResponsesRead(User $user, string $letterType): Collection
+    public static function newlyFulfilledIds(User $user, string $letterType, ?CarbonInterface $seenAt): array
     {
-        $ids = self::query()
+        return self::query()
             ->where('user_id', $user->id)
             ->where('letter_type', $letterType)
-            ->unreadResponse()
-            ->pluck('id');
-
-        if ($ids->isNotEmpty()) {
-            self::query()->whereKey($ids)->update(['response_read_at' => now()]);
-        }
-
-        return $ids;
+            ->where('status', self::STATUS_FULFILLED)
+            ->when($seenAt !== null, fn (Builder $query) => $query->where('fulfilled_at', '>', $seenAt))
+            ->orderByDesc('fulfilled_at')
+            ->pluck('id')
+            ->all();
     }
 
     /**

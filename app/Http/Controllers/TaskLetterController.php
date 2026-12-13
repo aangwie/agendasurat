@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\TaskLetterRequest;
 use App\Models\LetterNumberRequest;
+use App\Models\LetterNumberRequestView;
 use App\Models\TaskLetter;
 use App\Models\User;
 use App\Services\WhatsappNotifier;
@@ -40,11 +41,24 @@ class TaskLetterController extends Controller
 
         $user = $request->user();
 
-        // Membuka halaman ini menandai tanggapan nomor surat sebagai terbaca,
-        // sehingga balon notifikasi sidebar untuk pemohon ikut hilang.
-        $unreadResponseIds = $user->isAdmin() || $request->ajax()
-            ? []
-            : LetterNumberRequest::markResponsesRead($user, LetterNumberRequest::TYPE_TASK)->all();
+        // Membuka halaman ini menandai menu sudah dilihat: balon notifikasi
+        // sidebar hilang, dan daftar permintaan menyimpan penanda "Baru"
+        // untuk nomor yang terbit sejak kunjungan sebelumnya.
+        $unreadResponseIds = [];
+
+        if (! $request->ajax()) {
+            $previousSeenAt = LetterNumberRequestView::seenAt($user, LetterNumberRequest::TYPE_TASK);
+
+            if (! $user->isAdmin()) {
+                $unreadResponseIds = LetterNumberRequest::newlyFulfilledIds(
+                    $user,
+                    LetterNumberRequest::TYPE_TASK,
+                    $previousSeenAt,
+                );
+            }
+
+            LetterNumberRequestView::markSeen($user, LetterNumberRequest::TYPE_TASK);
+        }
 
         $letters = TaskLetter::query()
             ->with('user')

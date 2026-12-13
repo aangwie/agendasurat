@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\LetterNumberRequestRequest;
 use App\Models\LetterNumberRequest;
+use App\Models\LetterNumberRequestView;
 use App\Services\WhatsappNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -59,6 +60,10 @@ class LetterNumberRequestController extends Controller
             $message .= ' '.$notice['message'];
         }
 
+        // Permintaan yang baru dibuat pemohon tidak perlu menjadi balon
+        // notifikasi untuk dirinya sendiri.
+        LetterNumberRequestView::markSeen($user, $letterRequest->letter_type);
+
         return response()->json([
             'message' => $message,
             'notice' => $notice,
@@ -105,6 +110,9 @@ class LetterNumberRequestController extends Controller
         } elseif ($removeAttachment) {
             $this->removeAttachment($letterNumberRequest);
         }
+
+        // Perubahan oleh pemohon sendiri tidak dihitung sebagai notifikasi baru.
+        LetterNumberRequestView::markSeen($request->user(), $letterNumberRequest->letter_type);
 
         return response()->json([
             'message' => 'Permintaan nomor surat berhasil diperbarui.',
