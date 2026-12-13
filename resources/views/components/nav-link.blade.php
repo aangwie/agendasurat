@@ -1,4 +1,4 @@
-@props(['href', 'icon', 'active' => false, 'badge' => null, 'label' => null])
+@props(['href', 'icon', 'active' => false, 'badge' => null, 'badgeTitle' => null, 'label' => null])
 
 @php
     // Used for the tooltip / accessible name when the sidebar is minimized.
@@ -22,11 +22,11 @@
     <span data-sidebar-label class="flex-1 truncate">{{ $slot }}</span>
 
     @if ($badge)
-        <span data-sidebar-badge
+        <span data-sidebar-badge @if ($badgeTitle) title="{{ $badgeTitle }}" @endif
             class="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm shadow-rose-950/50 ring-2 ring-zinc-950/50">{{ $badge }}</span>
 
         {{-- Saat sidebar diperkecil angkanya disembunyikan; titik ini penandanya. --}}
-        <span data-sidebar-badge-dot
+        <span data-sidebar-badge-dot @if ($badgeTitle) title="{{ $badgeTitle }}" @endif
             class="pointer-events-none absolute top-1.5 right-1.5 hidden size-2 rounded-full bg-rose-500 ring-2 ring-zinc-950"
             aria-hidden="true"></span>
     @endif

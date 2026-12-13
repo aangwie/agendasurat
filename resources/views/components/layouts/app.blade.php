@@ -4,16 +4,18 @@
     $user = auth()->user();
     $isAdmin = $user?->isAdmin() ?? false;
 
-    // Balon notifikasi menu surat: administrator melihat jumlah permintaan yang
-    // menunggu nomor, akun bidang melihat jumlah tanggapan nomor yang belum dibaca.
+    // Balon notifikasi menu surat: jumlah permintaan nomor yang diajukan
+    // (menunggu) ditambah yang sudah disetujui (nomor terbit), per jenis surat.
     $letterNumberBadges = \App\Models\LetterNumberRequest::sidebarBadges($user);
 
     // Angka besar diringkas agar balon tetap rapi di sidebar.
-    $badgeLabel = static fn (int $count): ?string => match (true) {
-        $count <= 0 => null,
-        $count > 99 => '99+',
-        default => (string) $count,
+    $badgeLabel = static fn (array $badge): ?string => match (true) {
+        ($badge['total'] ?? 0) <= 0 => null,
+        $badge['total'] > 99 => '99+',
+        default => (string) $badge['total'],
     };
+
+    $badgeTitle = static fn (array $badge): ?string => \App\Models\LetterNumberRequest::sidebarBadgeTitle($badge);
 
     $navigation = [
         [
@@ -31,12 +33,14 @@
                     'icon' => 'paper-airplane',
                     'route' => 'surat-keluar.index',
                     'badge' => $badgeLabel($letterNumberBadges['outgoing']),
+                    'badgeTitle' => $badgeTitle($letterNumberBadges['outgoing']),
                 ],
                 [
                     'title' => 'Surat Tugas',
                     'icon' => 'clipboard-document-list',
                     'route' => 'surat-tugas.index',
                     'badge' => $badgeLabel($letterNumberBadges['task']),
+                    'badgeTitle' => $badgeTitle($letterNumberBadges['task']),
                 ],
                 // SK Kadis hanya untuk administrator.
                 ['title' => 'SK Kadis', 'icon' => 'document-text', 'route' => 'sk-kadis.index', 'adminOnly' => true],
@@ -166,7 +170,8 @@
                     <div class="space-y-1">
                         @foreach ($group['items'] as $item)
                             <x-nav-link :href="route($item['route'])" :icon="$item['icon']" :label="$item['title']"
-                                :badge="$item['badge'] ?? null" :active="$isActive($item['route'])">
+                                :badge="$item['badge'] ?? null" :badge-title="$item['badgeTitle'] ?? null"
+                                :active="$isActive($item['route'])">
                                 {{ $item['title'] }}
                             </x-nav-link>
                         @endforeach

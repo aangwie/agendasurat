@@ -197,39 +197,69 @@ class LetterNumberRequest extends Model
     }
 
     /**
-     * Jumlah notifikasi sidebar per jenis surat.
+     * Rincian notifikasi sidebar per jenis surat.
      *
-     * Administrator melihat permintaan yang masih menunggu nomor, sedangkan
-     * akun bidang melihat tanggapan nomor surat yang belum dibaca.
+     * Balon sidebar menampilkan jumlah permintaan yang diajukan (masih menunggu
+     * nomor) ditambah yang sudah disetujui (nomor terbit). Administrator melihat
+     * seluruh permintaan, sedangkan akun bidang hanya melihat permintaannya sendiri.
      *
-     * @return array{outgoing: int, task: int}
+     * @return array<string, array{pending: int, fulfilled: int, total: int}>
      */
     public static function sidebarBadges(?User $user): array
     {
-        $counts = ['outgoing' => 0, 'task' => 0];
-
-        if ($user === null) {
-            return $counts;
-        }
-
-        $query = self::query();
-
-        if ($user->isAdmin()) {
-            $query->pending();
-        } else {
-            $query->where('user_id', $user->id)->unreadResponse();
-        }
-
-        $totals = $query
-            ->selectRaw('letter_type, count(*) as aggregate')
-            ->groupBy('letter_type')
-            ->pluck('aggregate', 'letter_type');
+        $badges = [];
 
         foreach (self::TYPES as $type) {
-            $counts[$type] = (int) ($totals[$type] ?? 0);
+            $badges[$type] = ['pending' => 0, 'fulfilled' => 0, 'total' => 0];
         }
 
-        return $counts;
+        if ($user === null) {
+            return $badges;
+        }
+
+        $query = self::query()
+            ->whereIn('status', [self::STATUS_PENDING, self::STATUS_FULFILLED]);
+
+        if (! $user->isAdmin()) {
+            $query->where('user_id', $user->id);
+        }
+
+        $rows = $query
+            ->selectRaw('letter_type, status, count(*) as aggregate')
+            ->groupBy('letter_type', 'status')
+            ->get();
+
+        foreach ($rows as $row) {
+            $type = (string) $row->letter_type;
+
+            if (! isset($badges[$type])) {
+                continue;
+            }
+
+            $aggregate = (int) $row->aggregate;
+            $status = (string) $row->status;
+
+            if (array_key_exists($status, $badges[$type])) {
+                $badges[$type][$status] += $aggregate;
+                $badges[$type]['total'] += $aggregate;
+            }
+        }
+
+        return $badges;
+    }
+
+    /**
+     * Keterangan balon notifikasi, mis. "2 menunggu · 5 nomor terbit".
+     *
+     * @param  array{pending: int, fulfilled: int, total: int}  $badge
+     */
+    public static function sidebarBadgeTitle(array $badge): ?string
+    {
+        if (($badge['total'] ?? 0) <= 0) {
+            return null;
+        }
+
+        return ($badge['pending'] ?? 0).' menunggu · '.($badge['fulfilled'] ?? 0).' nomor terbit';
     }
 
     /**
