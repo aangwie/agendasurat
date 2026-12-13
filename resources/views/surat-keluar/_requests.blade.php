@@ -95,7 +95,7 @@
                                         action="{{ route('surat-keluar.permintaan.destroy', $request) }}"
                                         data-confirm-delete data-confirm-button="Ya, batalkan"
                                         data-confirm-title="Batalkan permintaan nomor surat?"
-                                        data-confirm-text="Permintaan nomor surat dari {{ $request->bidang_name }} ({{ $request->letter_prefix }}) akan ditandai dibatalkan. Pemohon tidak menerima nomor surat dari permintaan ini."
+                                        data-confirm-text="Permintaan nomor surat dari {{ $request->bidang_name }} ({{ $request->letter_prefix }}) akan dibatalkan dan dihapus dari daftar permintaan pemohon. Pemohon tidak menerima nomor surat dari permintaan ini."
                                         class="inline-flex">
                                         @csrf
                                         @method('DELETE')

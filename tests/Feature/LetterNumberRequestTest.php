@@ -479,9 +479,9 @@ class LetterNumberRequestTest extends TestCase
             ->delete("/surat-keluar/permintaan-nomor/{$letterRequest->id}")
             ->assertRedirect(route('surat-keluar.index'));
 
-        $this->assertDatabaseHas('letter_number_requests', [
+        // Permintaan yang dibatalkan admin ikut terhapus dari sisi pemohon.
+        $this->assertDatabaseMissing('letter_number_requests', [
             'id' => $letterRequest->id,
-            'status' => LetterNumberRequest::STATUS_REJECTED,
         ]);
     }
 

@@ -120,7 +120,8 @@ class _LetterNumberRequestsScreenState extends State<LetterNumberRequestsScreen>
         content: Text(
           cancel
               ? 'Permintaan nomor ${request.letterPrefix} dari '
-                  '${request.bidangName} akan ditandai dibatalkan.'
+                  '${request.bidangName} akan dibatalkan dan dihapus dari '
+                  'daftar permintaan pemohon.'
               : 'Permintaan nomor ${request.letterPrefix} '
                   '(${request.subject}) akan dihapus permanen.',
         ),

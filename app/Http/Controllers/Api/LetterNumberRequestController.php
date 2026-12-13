@@ -115,6 +115,9 @@ class LetterNumberRequestController extends Controller
 
     /**
      * Hapus permintaan milik pemohon, atau batalkan permintaan oleh administrator.
+     *
+     * Permintaan yang dibatalkan administrator ikut dihapus agar hilang juga
+     * dari riwayat pemohon (bidang yang mengirim permintaan).
      */
     public function destroy(Request $request, LetterNumberRequest $letterNumberRequest): JsonResponse
     {
@@ -123,24 +126,16 @@ class LetterNumberRequestController extends Controller
         abort_unless($user !== null && $letterNumberRequest->canBeDeletedBy($user), 403);
 
         $letterType = $letterNumberRequest->letter_type;
+        $isAdmin = $user->isAdmin();
+        $bidangName = $letterNumberRequest->bidang_name;
 
-        if ($user->isAdmin()) {
-            $letterNumberRequest->forceFill([
-                'status' => LetterNumberRequest::STATUS_REJECTED,
-            ])->save();
-
-            $message = "Permintaan nomor surat dari {$letterNumberRequest->bidang_name} dibatalkan.";
-            $data = $this->payload($letterNumberRequest->fresh());
-        } else {
-            $letterNumberRequest->delete();
-
-            $message = 'Permintaan nomor surat berhasil dihapus.';
-            $data = null;
-        }
+        $letterNumberRequest->delete();
 
         return response()->json([
-            'message' => $message,
-            'data' => $data,
+            'message' => $isAdmin
+                ? "Permintaan nomor surat dari {$bidangName} dibatalkan dan dihapus."
+                : 'Permintaan nomor surat berhasil dihapus.',
+            'data' => null,
             'pending_count' => $this->pendingCountFor($request, $letterType),
         ]);
     }

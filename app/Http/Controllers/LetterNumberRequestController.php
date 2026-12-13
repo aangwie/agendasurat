@@ -93,8 +93,8 @@ class LetterNumberRequestController extends Controller
     /**
      * Hapus permintaan milik pemohon, atau batalkan permintaan oleh administrator.
      *
-     * Administrator membatalkan permintaan yang masih menunggu nomor sehingga
-     * statusnya menjadi "Ditolak"; pemohon benar-benar menghapus permintaannya.
+     * Permintaan yang dibatalkan administrator ikut dihapus agar tidak lagi
+     * tampil pada riwayat pemohon (bidang yang mengirim permintaan).
      */
     public function destroy(Request $request, LetterNumberRequest $letterNumberRequest): RedirectResponse
     {
@@ -102,21 +102,17 @@ class LetterNumberRequestController extends Controller
 
         abort_unless($user !== null && $letterNumberRequest->canBeDeletedBy($user), 403);
 
-        if ($user->isAdmin()) {
-            $letterNumberRequest->forceFill([
-                'status' => LetterNumberRequest::STATUS_REJECTED,
-            ])->save();
-
-            return redirect()
-                ->route($this->indexRouteFor($letterNumberRequest))
-                ->with('status', "Permintaan nomor surat dari {$letterNumberRequest->bidang_name} dibatalkan.");
-        }
+        $isAdmin = $user->isAdmin();
+        $bidangName = $letterNumberRequest->bidang_name;
+        $indexRoute = $this->indexRouteFor($letterNumberRequest);
 
         $letterNumberRequest->delete();
 
         return redirect()
-            ->route($this->indexRouteFor($letterNumberRequest))
-            ->with('status', 'Permintaan nomor surat berhasil dihapus.');
+            ->route($indexRoute)
+            ->with('status', $isAdmin
+                ? "Permintaan nomor surat dari {$bidangName} dibatalkan dan dihapus."
+                : 'Permintaan nomor surat berhasil dihapus.');
     }
 
     /**

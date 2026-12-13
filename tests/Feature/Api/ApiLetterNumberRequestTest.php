@@ -216,11 +216,11 @@ class ApiLetterNumberRequestTest extends TestCase
         $this->withToken($this->tokenFor($admin))
             ->deleteJson("/api/v1/permintaan-nomor/{$request->id}")
             ->assertOk()
-            ->assertJsonPath('data.status', LetterNumberRequest::STATUS_REJECTED);
+            ->assertJsonPath('data', null);
 
-        $this->assertDatabaseHas('letter_number_requests', [
+        // Permintaan yang dibatalkan admin ikut terhapus dari sisi pemohon.
+        $this->assertDatabaseMissing('letter_number_requests', [
             'id' => $request->id,
-            'status' => LetterNumberRequest::STATUS_REJECTED,
         ]);
     }
 
