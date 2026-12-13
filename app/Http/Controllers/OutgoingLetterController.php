@@ -133,6 +133,7 @@ class OutgoingLetterController extends Controller
                     ->with(['outgoingLetter', 'taskLetter'])
                     ->where('letter_type', LetterNumberRequest::TYPE_OUTGOING)
                     ->where('user_id', $user->id)
+                    ->visibleToOwner()
                     ->orderByDesc('id')
                     ->limit(10)
                     ->get(),

@@ -65,6 +65,7 @@ class LetterNumberRequestController extends Controller
         $requests = LetterNumberRequest::query()
             ->with(['outgoingLetter', 'taskLetter'])
             ->where('user_id', $request->user()->id)
+            ->visibleToOwner()
             ->orderByDesc('id')
             ->limit(20)
             ->get()

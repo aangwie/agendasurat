@@ -222,6 +222,42 @@ class ApiLetterNumberRequestTest extends TestCase
         $this->assertDatabaseMissing('letter_number_requests', [
             'id' => $request->id,
         ]);
+
+        $this->withToken($this->tokenFor($bidang))
+            ->getJson('/api/v1/permintaan-nomor?letter_type=task')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_legacy_rejected_requests_are_hidden_from_the_bidang_history(): void
+    {
+        $bidang = $this->bidangUser();
+
+        LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_OUTGOING,
+            'subject' => 'Permintaan Surat Keluar Lama',
+            'status' => LetterNumberRequest::STATUS_REJECTED,
+        ]);
+
+        LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'subject' => 'Permintaan Surat Tugas Lama',
+            'status' => LetterNumberRequest::STATUS_REJECTED,
+        ]);
+
+        $token = $this->tokenFor($bidang);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/permintaan-nomor?letter_type=outgoing')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/permintaan-nomor?letter_type=task')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     }
 
     public function test_creating_a_task_letter_with_a_request_id_fulfils_the_request_and_notifies_the_bidang(): void

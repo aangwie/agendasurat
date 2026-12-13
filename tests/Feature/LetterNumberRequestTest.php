@@ -860,4 +860,65 @@ class LetterNumberRequestTest extends TestCase
             ->assertDontSee('Undangan Rapat Koordinasi')
             ->assertSee('Rapat Lain');
     }
+
+    public function test_an_administrator_can_cancel_a_pending_task_request_and_it_disappears_from_the_bidang_page(): void
+    {
+        $bidang = $this->bidangUser();
+
+        $letterRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'letter_prefix' => '800.1.11.1',
+            'subject' => 'Kegiatan Bimtek Guru',
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->delete("/surat-keluar/permintaan-nomor/{$letterRequest->id}")
+            ->assertRedirect(route('surat-tugas.index'));
+
+        $this->assertDatabaseMissing('letter_number_requests', [
+            'id' => $letterRequest->id,
+        ]);
+
+        // Permintaan yang dibatalkan admin tidak tampil lagi pada halaman bidang.
+        $this->actingAs($bidang)
+            ->get('/surat-tugas')
+            ->assertOk()
+            ->assertDontSee('Kegiatan Bimtek Guru');
+    }
+
+    public function test_legacy_rejected_requests_are_hidden_from_the_bidang_history(): void
+    {
+        $bidang = $this->bidangUser();
+
+        $outgoing = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_OUTGOING,
+            'subject' => 'Permintaan Surat Keluar Lama',
+            'status' => LetterNumberRequest::STATUS_REJECTED,
+        ]);
+
+        $task = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'subject' => 'Permintaan Surat Tugas Lama',
+            'status' => LetterNumberRequest::STATUS_REJECTED,
+        ]);
+
+        $this->actingAs($bidang)
+            ->get('/surat-keluar')
+            ->assertOk()
+            ->assertDontSee('Permintaan Surat Keluar Lama');
+
+        $this->actingAs($bidang)
+            ->get('/surat-tugas')
+            ->assertOk()
+            ->assertDontSee('Permintaan Surat Tugas Lama');
+
+        $this->actingAs($bidang)
+            ->getJson('/surat-keluar/permintaan-nomor')
+            ->assertOk()
+            ->assertJsonMissing(['id' => $outgoing->id])
+            ->assertJsonMissing(['id' => $task->id]);
+    }
 }

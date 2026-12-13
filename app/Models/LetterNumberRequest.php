@@ -159,6 +159,19 @@ class LetterNumberRequest extends Model
     }
 
     /**
+     * Batasi kueri pada permintaan yang masih relevan bagi pemohon.
+     *
+     * Permintaan yang dibatalkan administrator kini langsung dihapus, tetapi
+     * baris lama berstatus "Ditolak" tetap disembunyikan dari riwayat pemohon.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeVisibleToOwner(Builder $query): void
+    {
+        $query->where('status', '<>', self::STATUS_REJECTED);
+    }
+
+    /**
      * Apakah permintaan ini masih menunggu nomor surat?
      */
     public function isPending(): bool

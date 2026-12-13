@@ -137,7 +137,7 @@ Route::middleware('auth')->group(function () {
     Route::put('surat-keluar/permintaan-nomor/{letterNumberRequest}', [LetterNumberRequestController::class, 'update'])
         ->name('surat-keluar.permintaan.update');
     // Pemohon menghapus permintaannya; administrator membatalkannya lewat rute
-    // yang sama (status menjadi ditolak).
+    // yang sama (permintaan ikut dihapus dari sisi pemohon).
     Route::delete('surat-keluar/permintaan-nomor/{letterNumberRequest}', [LetterNumberRequestController::class, 'destroy'])
         ->name('surat-keluar.permintaan.destroy');
 
