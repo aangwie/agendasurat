@@ -49,7 +49,7 @@ class AgendaTest extends TestCase
             'jumlah_peserta' => 30,
         ]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->get('/agenda')
             ->assertOk()
             ->assertSee('Tanggal')
@@ -327,7 +327,7 @@ class AgendaTest extends TestCase
 
     public function test_a_vehicle_status_is_saved(): void
     {
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->post('/agenda', $this->payload([
                 'jenis_pinjaman' => 'kendaraan',
                 'place' => 'Pickup',
@@ -382,7 +382,7 @@ class AgendaTest extends TestCase
             'tujuan' => 'Kecamatan Sukamaju',
         ]);
 
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)
             ->put("/agenda/{$agenda->id}", $this->payload([
@@ -392,6 +392,7 @@ class AgendaTest extends TestCase
                 'jam_mulai' => null,
                 'jam_selesai' => null,
                 'status' => Agenda::STATUS_TERSEDIA,
+                'tanggal_kembali' => now()->addDay()->format('Y-m-d'),
                 'tujuan' => 'Kecamatan Sukamaju',
             ]))
             ->assertRedirect(route('agenda.index'))
@@ -406,7 +407,6 @@ class AgendaTest extends TestCase
                 'place' => 'Pickup',
                 'jam_mulai' => null,
                 'jam_selesai' => null,
-                'status' => Agenda::STATUS_TERSEDIA,
                 'tujuan' => 'Dinas Pendidikan Provinsi',
             ]))
             ->assertRedirect(route('agenda.index'))
@@ -425,7 +425,7 @@ class AgendaTest extends TestCase
             'jam_selesai' => '10:00',
         ]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->put("/agenda/{$agenda->id}", $this->payload([
                 'place' => 'Dewi Sartika',
                 'jam_mulai' => '08:00',
@@ -468,7 +468,7 @@ class AgendaTest extends TestCase
     {
         $agenda = Agenda::factory()->create();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->put("/agenda/{$agenda->id}", $this->payload([
                 'place' => 'Dewi Sartika',
                 'participants' => 'Panitia Kegiatan',
@@ -490,7 +490,7 @@ class AgendaTest extends TestCase
     {
         $agenda = Agenda::factory()->create();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->delete("/agenda/{$agenda->id}")
             ->assertRedirect(route('agenda.index'))
             ->assertSessionHas('status');
@@ -561,5 +561,239 @@ class AgendaTest extends TestCase
             ->assertSee('Aula Dinas')
             ->assertDontSee('<html', escape: false)
             ->assertDontSee('Tambah Agenda');
+    }
+
+    public function test_a_non_admin_agenda_request_waits_for_approval(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post('/agenda', $this->payload([
+                'jenis_pinjaman' => 'kendaraan',
+                'place' => 'Pickup',
+                'jam_mulai' => null,
+                'jam_selesai' => null,
+                'status' => Agenda::STATUS_TERSEDIA,
+                'tujuan' => 'Kecamatan Sukamaju',
+            ]))
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHas('status');
+
+        $agenda = Agenda::query()->firstOrFail();
+
+        $this->assertSame(Agenda::APPROVAL_PENDING, $agenda->approval_status);
+        $this->assertSame($user->id, (int) $agenda->requested_by);
+        $this->assertNull($agenda->status);
+        $this->assertNull($agenda->tanggal_kembali);
+    }
+
+    public function test_an_admin_can_approve_a_request(): void
+    {
+        $owner = User::factory()->create();
+
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'place' => 'Pickup',
+            'status' => null,
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $owner->id,
+        ]);
+
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->post("/agenda/{$agenda->id}/setujui")
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHas('status');
+
+        $agenda->refresh();
+
+        $this->assertSame(Agenda::APPROVAL_APPROVED, $agenda->approval_status);
+        $this->assertSame(Agenda::STATUS_DIPINJAM, $agenda->status);
+        $this->assertSame($admin->id, (int) $agenda->reviewed_by);
+        $this->assertNotNull($agenda->reviewed_at);
+    }
+
+    public function test_an_admin_can_reject_a_request_with_a_reason(): void
+    {
+        $owner = User::factory()->create();
+
+        $agenda = Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $owner->id,
+        ]);
+
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->post("/agenda/{$agenda->id}/tolak", [
+                'review_note' => 'Jadwal bentrok dengan kegiatan lain.',
+            ])
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHas('status');
+
+        $agenda->refresh();
+
+        $this->assertSame(Agenda::APPROVAL_REJECTED, $agenda->approval_status);
+        $this->assertSame('Jadwal bentrok dengan kegiatan lain.', $agenda->review_note);
+        $this->assertNull($agenda->status);
+        $this->assertSame($admin->id, (int) $agenda->reviewed_by);
+    }
+
+    public function test_a_non_admin_cannot_approve_or_reject_requests(): void
+    {
+        $owner = User::factory()->create();
+
+        $agenda = Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)
+            ->post("/agenda/{$agenda->id}/setujui")
+            ->assertForbidden();
+
+        $this->actingAs($owner)
+            ->post("/agenda/{$agenda->id}/tolak")
+            ->assertForbidden();
+
+        $this->assertSame(Agenda::APPROVAL_PENDING, $agenda->fresh()->approval_status);
+    }
+
+    public function test_a_non_admin_only_sees_approved_agendas_and_their_own_requests(): void
+    {
+        $user = User::factory()->create();
+
+        Agenda::factory()->create(['place' => 'Aula Disetujui']);
+        Agenda::factory()->create([
+            'place' => 'Rahasia Bidang Lain',
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => User::factory()->create()->id,
+        ]);
+        Agenda::factory()->create([
+            'place' => 'Permintaan Sendiri',
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $user->id,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/agenda')
+            ->assertOk()
+            ->assertSee('Aula Disetujui')
+            ->assertSee('Permintaan Sendiri')
+            ->assertDontSee('Rahasia Bidang Lain');
+    }
+
+    public function test_a_non_admin_cannot_edit_or_delete_an_approved_agenda(): void
+    {
+        $agenda = Agenda::factory()->create();
+
+        $this->actingAs(User::factory()->create())
+            ->put("/agenda/{$agenda->id}", $this->payload())
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->create())
+            ->delete("/agenda/{$agenda->id}")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('agendas', ['id' => $agenda->id]);
+    }
+
+    public function test_a_non_admin_can_edit_and_delete_their_own_pending_request(): void
+    {
+        $user = User::factory()->create();
+
+        $agenda = Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $user->id,
+        ]);
+
+        $this->actingAs($user)
+            ->put("/agenda/{$agenda->id}", $this->payload([
+                'place' => 'Dewi Sartika',
+                'participants' => 'Rapat pemohon',
+            ]))
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('agendas', [
+            'id' => $agenda->id,
+            'place' => 'Dewi Sartika',
+            'participants' => 'Rapat pemohon',
+        ]);
+
+        $this->actingAs($user)
+            ->delete("/agenda/{$agenda->id}")
+            ->assertRedirect(route('agenda.index'));
+
+        $this->assertDatabaseMissing('agendas', ['id' => $agenda->id]);
+    }
+
+    public function test_a_returned_vehicle_requires_a_return_date(): void
+    {
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'status' => Agenda::STATUS_DIPINJAM,
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post("/agenda/{$agenda->id}/kembali", [])
+            ->assertSessionHasErrors('tanggal_kembali');
+
+        $this->assertSame(Agenda::STATUS_DIPINJAM, $agenda->fresh()->status);
+    }
+
+    public function test_an_admin_can_mark_a_vehicle_returned(): void
+    {
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'status' => Agenda::STATUS_DIPINJAM,
+        ]);
+
+        $tanggalKembali = now()->toDateString();
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post("/agenda/{$agenda->id}/kembali", [
+                'tanggal_kembali' => $tanggalKembali,
+            ])
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHas('status');
+
+        $agenda->refresh();
+
+        $this->assertSame(Agenda::STATUS_TERSEDIA, $agenda->status);
+        $this->assertSame($tanggalKembali, $agenda->tanggal_kembali?->format('Y-m-d'));
+    }
+
+    public function test_a_non_admin_cannot_mark_a_vehicle_returned(): void
+    {
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'status' => Agenda::STATUS_DIPINJAM,
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->post("/agenda/{$agenda->id}/kembali", [
+                'tanggal_kembali' => now()->toDateString(),
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(Agenda::STATUS_DIPINJAM, $agenda->fresh()->status);
+    }
+
+    public function test_opening_the_agenda_menu_clears_the_notification_badge(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => User::factory()->create()->id,
+        ]);
+
+        $this->assertSame(1, Agenda::sidebarBadge($admin)['total']);
+
+        $this->actingAs($admin)->get('/agenda')->assertOk();
+
+        $this->assertSame(0, Agenda::sidebarBadge($admin)['total']);
     }
 }

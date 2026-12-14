@@ -12,12 +12,25 @@ class AgendaTile extends StatelessWidget {
     super.key,
     required this.agenda,
     this.onTap,
+    this.onApprove,
+    this.onReject,
+    this.onReturn,
     this.onDelete,
   });
 
   final Agenda agenda;
   final VoidCallback? onTap;
+  final VoidCallback? onApprove;
+  final VoidCallback? onReject;
+  final VoidCallback? onReturn;
   final VoidCallback? onDelete;
+
+  bool get _hasMenu =>
+      onApprove != null ||
+      onReject != null ||
+      onReturn != null ||
+      onTap != null ||
+      onDelete != null;
 
   @override
   Widget build(BuildContext context) {
@@ -78,19 +91,7 @@ class AgendaTile extends StatelessWidget {
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
-                    if (onDelete != null)
-                      InkWell(
-                        onTap: onDelete,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.all(3),
-                          child: Icon(
-                            Icons.delete_outline_rounded,
-                            size: 18,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                    if (_hasMenu) _menu(context, theme),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -110,6 +111,20 @@ class AgendaTile extends StatelessWidget {
                         color: agenda.isDipinjam
                             ? AppColors.amber600
                             : AppColors.emerald600,
+                        dense: true,
+                      ),
+                    if (agenda.isPending)
+                      const StatusBadge(
+                        label: 'Menunggu persetujuan',
+                        color: AppColors.amber600,
+                        icon: Icons.hourglass_top_rounded,
+                        dense: true,
+                      ),
+                    if (agenda.isRejected)
+                      StatusBadge(
+                        label: agenda.approvalLabel ?? 'Ditolak',
+                        color: AppColors.rose600,
+                        icon: Icons.cancel_outlined,
                         dense: true,
                       ),
                     Text(
@@ -137,6 +152,78 @@ class AgendaTile extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (agenda.isKendaraan && agenda.tanggalKembaliLabel != null) ...<
+                    Widget>[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.assignment_return_outlined,
+                        size: 14,
+                        color: AppColors.emerald600,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Kembali: ${agenda.tanggalKembaliLabel}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.emerald600,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (agenda.isPending && agenda.requesterName != null) ...<
+                    Widget>[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.person_outline_rounded,
+                        size: 14,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Diajukan: ${agenda.requesterName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (agenda.isRejected &&
+                    (agenda.reviewNote ?? '').trim().isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 14,
+                        color: AppColors.rose600,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Alasan: ${agenda.reviewNote}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.rose600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Row(
                   children: <Widget>[
@@ -165,6 +252,106 @@ class AgendaTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _menu(BuildContext context, ThemeData theme) {
+    return PopupMenuButton<String>(
+      tooltip: 'Aksi agenda',
+      icon: Icon(
+        Icons.more_vert_rounded,
+        size: 20,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+      onSelected: (value) {
+        switch (value) {
+          case 'approve':
+            onApprove?.call();
+            break;
+          case 'reject':
+            onReject?.call();
+            break;
+          case 'return':
+            onReturn?.call();
+            break;
+          case 'edit':
+            onTap?.call();
+            break;
+          case 'delete':
+            onDelete?.call();
+            break;
+        }
+      },
+      itemBuilder: (context) => <PopupMenuEntry<String>>[
+        if (onApprove != null)
+          const PopupMenuItem<String>(
+            value: 'approve',
+            child: _MenuRow(
+              icon: Icons.check_circle_outline_rounded,
+              label: 'Setujui',
+              color: AppColors.emerald600,
+            ),
+          ),
+        if (onReject != null)
+          const PopupMenuItem<String>(
+            value: 'reject',
+            child: _MenuRow(
+              icon: Icons.cancel_outlined,
+              label: 'Tolak',
+              color: AppColors.rose600,
+            ),
+          ),
+        if (onReturn != null)
+          const PopupMenuItem<String>(
+            value: 'return',
+            child: _MenuRow(
+              icon: Icons.assignment_return_outlined,
+              label: 'Tandai tersedia',
+              color: AppColors.navy900,
+            ),
+          ),
+        if (onTap != null)
+          PopupMenuItem<String>(
+            value: 'edit',
+            child: _MenuRow(
+              icon: Icons.edit_outlined,
+              label: 'Ubah',
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        if (onDelete != null)
+          const PopupMenuItem<String>(
+            value: 'delete',
+            child: _MenuRow(
+              icon: Icons.delete_outline_rounded,
+              label: 'Hapus',
+              color: AppColors.rose600,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 10),
+        Text(label),
+      ],
     );
   }
 }

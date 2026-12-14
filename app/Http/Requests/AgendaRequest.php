@@ -12,6 +12,14 @@ use Illuminate\Validation\Rule;
 class AgendaRequest extends FormRequest
 {
     /**
+     * Apakah pengguna mengirim nilai status secara eksplisit.
+     *
+     * Dipakai agar perubahan lain pada kendaraan yang sudah tersedia tidak
+     * memaksa pengisian tanggal kembali (data lama mungkin belum memilikinya).
+     */
+    private bool $statusProvided = false;
+
+    /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
@@ -27,12 +35,30 @@ class AgendaRequest extends FormRequest
         $jenis = trim((string) $this->input('jenis_pinjaman'));
         $jenis = $jenis !== '' ? $jenis : null;
 
-        // Status hanya relevan untuk kendaraan. Bila tidak diisi, anggap
-        // kendaraan masih tersedia (kompatibel dengan data lama).
+        // Status hanya relevan untuk kendaraan. Akun bidang tidak menentukan
+        // status: permintaannya masih menunggu persetujuan, sehingga status
+        // baru ditetapkan administrator saat menyetujui. Saat administrator
+        // mengubah agenda yang sudah disetujui tanpa mengirim status, status
+        // lama dipertahankan (termasuk tanggal kembali bila tersedia).
+        $isAdmin = $this->user()?->isAdmin() ?? false;
+        $existing = $this->route('agenda');
+        $isPending = $existing instanceof Agenda && $existing->isPending();
+
         $status = trim((string) $this->input('status'));
-        $status = $jenis === 'kendaraan'
-            ? ($status !== '' ? $status : Agenda::STATUS_TERSEDIA)
-            : null;
+        $this->statusProvided = $status !== '';
+
+        if ($jenis === 'kendaraan' && $isAdmin && ! $isPending) {
+            $status = $status !== '' ? $status : ($existing?->status ?? Agenda::STATUS_DIPINJAM);
+        } else {
+            $status = null;
+        }
+
+        // Tanggal kembali hanya berarti saat kendaraan berstatus tersedia.
+        $tanggalKembali = trim((string) $this->input('tanggal_kembali'));
+
+        if ($status === Agenda::STATUS_TERSEDIA && $tanggalKembali === '' && $existing?->tanggal_kembali !== null) {
+            $tanggalKembali = $existing->tanggal_kembali->format('Y-m-d');
+        }
 
         $place = trim((string) $this->input('place'));
 
@@ -47,6 +73,9 @@ class AgendaRequest extends FormRequest
         $this->merge([
             'jenis_pinjaman' => $jenis,
             'status' => $status,
+            'tanggal_kembali' => $jenis === 'kendaraan' && $status === Agenda::STATUS_TERSEDIA && $tanggalKembali !== ''
+                ? $tanggalKembali
+                : null,
             'place' => $place,
             'tujuan' => $tujuan !== '' ? $tujuan : null,
             'keterangan' => $keterangan !== '' ? $keterangan : null,
@@ -68,7 +97,18 @@ class AgendaRequest extends FormRequest
     public function rules(): array
     {
         $jenis = $this->input('jenis_pinjaman');
+        $status = $this->input('status');
         $place = (string) $this->input('place');
+        $existing = $this->route('agenda');
+
+        // Tanggal kembali wajib saat kendaraan diubah menjadi tersedia, tetapi
+        // tidak dipaksakan ketika hanya memperbarui data lain pada kendaraan
+        // yang memang sudah tersedia (mis. data lama tanpa tanggal kembali).
+        $requiresTanggalKembali = $jenis === 'kendaraan'
+            && $status === Agenda::STATUS_TERSEDIA
+            && ($this->statusProvided
+                || ! $existing instanceof Agenda
+                || $existing->status !== Agenda::STATUS_TERSEDIA);
 
         // Nama tempat/kendaraan "Lainnya" wajib diisi pada kolom keterangan
         // hanya ketika pengguna memilih opsi "Lainnya".
@@ -78,6 +118,11 @@ class AgendaRequest extends FormRequest
             'date' => ['required', 'date'],
             'jenis_pinjaman' => ['required', Rule::in(array_keys(Agenda::JENIS_PINJAMAN))],
             'status' => ['nullable', Rule::in(array_keys(Agenda::STATUS_PINJAMAN))],
+            'tanggal_kembali' => [
+                Rule::requiredIf($requiresTanggalKembali),
+                'nullable',
+                'date',
+            ],
             'place' => [
                 'required',
                 'string',
@@ -133,6 +178,8 @@ class AgendaRequest extends FormRequest
             'jenis_pinjaman.required' => 'Jenis pinjaman wajib dipilih.',
             'jenis_pinjaman.in' => 'Jenis pinjaman tidak valid.',
             'status.in' => 'Status kendaraan tidak valid.',
+            'tanggal_kembali.required' => 'Tanggal kembali wajib diisi bila kendaraan berstatus Tersedia.',
+            'tanggal_kembali.date' => 'Tanggal kembali tidak valid.',
             'place.required' => 'Tempat wajib diisi.',
             'place.max' => 'Tempat maksimal 150 karakter.',
             'tujuan.required' => 'Tujuan wajib diisi bila memilih kendaraan.',
@@ -165,6 +212,7 @@ class AgendaRequest extends FormRequest
             'date' => 'tanggal',
             'jenis_pinjaman' => 'jenis pinjaman',
             'status' => 'status kendaraan',
+            'tanggal_kembali' => 'tanggal kembali',
             'place' => 'tempat',
             'tujuan' => 'tujuan',
             'keterangan' => 'keterangan',

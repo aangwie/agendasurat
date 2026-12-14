@@ -19,7 +19,7 @@ layar untuk menyegarkan.
 | Surat Keluar | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | Surat Tugas | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | SK Kadis | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
-| Agenda | Daftar + pencarian, **tambah/ubah/hapus**, cek pemakaian ruangan/kendaraan pada tanggal tertentu |
+| Agenda | Daftar + pencarian, **tambah/ubah/hapus**, cek pemakaian ruangan/kendaraan pada tanggal tertentu, **pengajuan peminjaman** (akun bidang) + **setujui/tolak** (admin), **tandai kendaraan kembali** beserta tanggal kembali, dan balon notifikasi tab |
 | Jadwal Kegiatan | Daftar + pencarian + rincian peserta, **tambah/ubah/hapus** beserta rencana notifikasi WhatsApp |
 | Klasifikasi | Telusuri kode arsip Permendagri 83/2022 (Pemda & Kemendagri) |
 | Kode Wilayah | Telusuri hierarki Kode Wilayah Kearsipan (Perbup Pacitan 87/2016) |
@@ -123,9 +123,9 @@ Skrip tersebut membangun tiga APK sekaligus dan menyalinnya ke folder `releases/
 
 | Berkas | Arsitektur | Peruntukan |
 | --- | --- | --- |
-| `agenda-surat-1.0.3-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
-| `agenda-surat-1.0.3-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
-| `agenda-surat-1.0.3-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
+| `agenda-surat-1.0.5-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
+| `agenda-surat-1.0.5-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
+| `agenda-surat-1.0.5-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
 
 Perintah manual yang setara:
 
@@ -185,9 +185,12 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
 | GET | `/surat-keluar/meta`, `/surat-tugas/meta`, `/sk-kadis/meta` | Opsi formulir penomoran |
 | POST/PUT/DELETE | `/surat-keluar`, `/surat-tugas`, `/sk-kadis` | Tambah/ubah/hapus surat bernomor |
 | GET/POST/PUT/DELETE | `/permintaan-nomor` | Request nomor surat keluar/tugas (`letter_type`), riwayat pemohon, tanggapi/batalkan admin |
-| GET | `/agenda` | Daftar agenda |
+| GET | `/agenda` | Daftar agenda (visibilitas mengikuti peran akun) |
 | GET | `/agenda/ketersediaan` | Pemakaian ruangan/kendaraan per tanggal |
-| POST/PUT/DELETE | `/agenda` | Tambah/ubah/hapus agenda |
+| POST/PUT/DELETE | `/agenda` | Tambah/ubah/hapus agenda; pengajuan akun bidang tersimpan `pending` |
+| POST | `/agenda/{id}/setujui`, `/agenda/{id}/tolak` | Tanggapi pengajuan peminjaman (admin) |
+| POST | `/agenda/{id}/kembali` | Tandai kendaraan tersedia + `tanggal_kembali` (admin) |
+| GET/POST | `/agenda/notifications`, `/agenda/notifications/seen` | Balon notifikasi tab Agenda & tandai sudah dilihat |
 | GET | `/jadwal-kegiatan` | Daftar jadwal + pegawai peserta |
 | GET | `/jadwal-kegiatan/meta` | Opsi pegawai peserta & status notifikasi |
 | POST/PUT/DELETE | `/jadwal-kegiatan` | Tambah/ubah/hapus jadwal |

@@ -564,6 +564,31 @@ Validasi server:
 - untuk **ruangan**, nilai mentah `Lainnya` ditolak agar nama ruangan benar-benar diisi;
 - `tujuan`/`keterangan` otomatis dikosongkan bila tidak relevan dengan jenisnya.
 
+### Persetujuan peminjaman (akun bidang)
+
+Akun **bidang** hanya dapat **mengajukan** peminjaman ruangan/kendaraan; administrator
+yang menyetujui atau menolaknya.
+
+| Tahap | Perilaku |
+| --- | --- |
+| Pengajuan | Agenda tersimpan dengan `approval_status = pending`, `requested_by` = pemohon, dan `status` kendaraan masih kosong. Pemohon dapat mengubah/menghapus pengajuannya sendiri selama masih **menunggu**. |
+| Persetujuan | Tombol **Setujui** pada tabel mengubah `approval_status = approved`, mencatat `reviewed_by`/`reviewed_at`, dan menetapkan kendaraan menjadi **Dipinjam**. |
+| Penolakan | Tombol **Tolak** meminta alasan (`review_note`) dan menyimpan `approval_status = rejected`. Agenda yang ditolak tidak dihitung sebagai pemakaian. |
+| Setelah disetujui | Agenda hanya dapat diubah/dihapus administrator. |
+
+Akun bidang hanya melihat agenda yang sudah disetujui ditambah pengajuannya sendiri.
+Setiap pengajuan baru mengirim notifikasi WhatsApp ke administrator; hasil persetujuan
+dikirim ke nomor pemohon. Balon angka pada menu **Agenda** menandai pengajuan baru
+(admin) atau tanggapan baru (pemohon) dan hilang setelah halaman Agenda dibuka
+(`POST /agenda/{id}/setujui`, `POST /agenda/{id}/tolak`).
+
+### Kendaraan kembali
+
+Untuk baris **Kendaraan** berstatus **Dipinjam**, administrator memakai aksi
+**Tandai Tersedia** (`POST /agenda/{id}/kembali`). Aksi ini mewajibkan
+`tanggal_kembali` dan mengubah status menjadi **Tersedia**, sehingga kendaraan dapat
+dijadwalkan lagi. Tanggal kembali juga tampil pada tabel dan formulir.
+
 ## Penanganan 419 Page Expired
 
 Aplikasi memakai beberapa lapis perlindungan agar halaman tidak sering menampilkan

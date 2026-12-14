@@ -1,4 +1,6 @@
 import '../api/api_client.dart';
+import '../notifications/agenda_notification_center.dart';
+import '../notifications/notification_service.dart';
 import '../../models/numbered_letter.dart';
 import '../../repositories/agenda_repository.dart';
 import '../../repositories/auth_repository.dart';
@@ -19,6 +21,7 @@ class AppServices {
     required this.apiClient,
     required this.session,
     required this.auth,
+    required this.notifications,
   }) {
     dashboard = DashboardRepository(apiClient);
     meta = MetaRepository(apiClient);
@@ -28,6 +31,11 @@ class AppServices {
     skKadis = NumberedLetterRepository(apiClient, LetterModule.skKadis);
     letterRequests = LetterNumberRequestRepository(apiClient);
     agenda = AgendaRepository(apiClient);
+    agendaNotifications = AgendaNotificationCenter(
+      session: session,
+      agenda: agenda,
+      notifications: notifications,
+    );
     jadwal = JadwalRepository(apiClient);
     classification = ClassificationRepository(apiClient);
     kodeWilayah = KodeWilayahRepository(apiClient);
@@ -39,6 +47,7 @@ class AppServices {
   final ApiClient apiClient;
   final SessionController session;
   final AuthRepository auth;
+  final NotificationService notifications;
 
   late final DashboardRepository dashboard;
   late final MetaRepository meta;
@@ -48,6 +57,7 @@ class AppServices {
   late final NumberedLetterRepository skKadis;
   late final LetterNumberRequestRepository letterRequests;
   late final AgendaRepository agenda;
+  late final AgendaNotificationCenter agendaNotifications;
   late final JadwalRepository jadwal;
   late final ClassificationRepository classification;
   late final KodeWilayahRepository kodeWilayah;

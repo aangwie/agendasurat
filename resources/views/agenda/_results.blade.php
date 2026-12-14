@@ -80,6 +80,27 @@
                                 <span class="line-clamp-2">Tujuan: {{ $agenda->tujuan }}</span>
                             </p>
                         @endif
+
+                        @if ($agenda->jenis_pinjaman === 'kendaraan' && $agenda->status === \App\Models\Agenda::STATUS_TERSEDIA && filled($agenda->tanggal_kembali))
+                            <p class="mt-1 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                                <x-icon name="arrow-path" class="size-3 shrink-0" />
+                                Kembali: {{ $agenda->tanggalKembaliLabel() }}
+                            </p>
+                        @endif
+
+                        @if ($agenda->isPending() && filled($agenda->requester?->name))
+                            <p class="mt-1 flex items-start gap-1 text-[11px] text-zinc-400">
+                                <x-icon name="user" class="mt-px size-3 shrink-0" />
+                                <span class="line-clamp-2">Diajukan: {{ $agenda->requester->name }}</span>
+                            </p>
+                        @endif
+
+                        @if ($agenda->isRejected() && filled($agenda->review_note))
+                            <p class="mt-1 flex items-start gap-1 text-[11px] text-rose-500">
+                                <x-icon name="x-mark" class="mt-px size-3 shrink-0" />
+                                <span class="line-clamp-2">Alasan: {{ $agenda->review_note }}</span>
+                            </p>
+                        @endif
                     </td>
 
                     <td class="px-4 py-3 align-top">
@@ -96,6 +117,16 @@
                                     'bg-emerald-50 text-emerald-700 ring-emerald-200' => $agenda->status === \App\Models\Agenda::STATUS_TERSEDIA,
                                 ])>
                                 {{ $agenda->statusLabel() }}
+                            </span>
+                        @endif
+
+                        @if ($agenda->isPending())
+                            <span class="mt-1 flex w-fit rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200">
+                                Menunggu persetujuan
+                            </span>
+                        @elseif ($agenda->isRejected())
+                            <span class="mt-1 flex w-fit rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">
+                                Ditolak
                             </span>
                         @endif
                     </td>

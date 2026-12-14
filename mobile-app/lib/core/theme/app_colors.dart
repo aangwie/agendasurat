@@ -29,6 +29,8 @@ class AppColors {
 
   static const Color navy700 = Color(0xFF1D4ED8);
   static const Color navy900 = Color(0xFF1E3A8A);
+  static const Color amber50 = Color(0xFFFFFBEB);
+  static const Color amber200 = Color(0xFFFDE68A);
   static const Color amber500 = Color(0xFFF59E0B);
   static const Color amber600 = Color(0xFFCA8A04);
   static const Color emerald500 = Color(0xFF10B981);

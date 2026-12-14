@@ -88,6 +88,7 @@ class DashboardController extends Controller
             ->get();
 
         $upcomingAgendas = Agenda::query()
+            ->visibleTo($request->user())
             ->whereDate('date', '>=', today())
             ->orderBy('date')
             ->orderBy('jam_mulai')
@@ -115,7 +116,7 @@ class DashboardController extends Controller
                 ->values()
                 ->all(),
             'upcoming_agendas' => $upcomingAgendas
-                ->map(fn (Agenda $agenda): array => $this->agendaPayload($agenda))
+                ->map(fn (Agenda $agenda): array => $this->agendaPayload($agenda, $user))
                 ->values()
                 ->all(),
             'upcoming_jadwals' => $upcomingJadwals

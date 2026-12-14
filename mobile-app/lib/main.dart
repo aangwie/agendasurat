@@ -21,19 +21,31 @@ Future<void> main() async {
     apiClient: apiClient,
     authRepository: authRepository,
   );
-  final services = AppServices(
-    apiClient: apiClient,
-    session: session,
-    auth: authRepository,
-  );
 
   // Notifikasi lokal Android (pelengkap notifikasi WhatsApp dari server).
   final notifications = NotificationService();
   await notifications.init();
+
+  final services = AppServices(
+    apiClient: apiClient,
+    session: session,
+    auth: authRepository,
+    notifications: notifications,
+  );
+
   notifications.onSelected = (payload) {
-    if (session.isSignedIn) {
-      AppNavigator.openLetterRequests(payload);
+    if (!session.isSignedIn) {
+      return;
     }
+
+    if (payload == 'agenda') {
+      services.agendaNotifications.markSeen();
+      AppNavigator.openAgenda();
+
+      return;
+    }
+
+    AppNavigator.openLetterRequests(payload);
   };
 
   final notificationWatcher = LetterRequestNotificationWatcher(
@@ -41,6 +53,7 @@ Future<void> main() async {
     notifications: notifications,
   );
   session.addListener(notificationWatcher.syncSession);
+  session.addListener(services.agendaNotifications.syncSession);
 
   // Pulihkan token & profil tersimpan. Tidak di-await agar SplashScreen tampil
   // lebih dulu ketika jaringan lambat.

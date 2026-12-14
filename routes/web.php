@@ -167,6 +167,10 @@ Route::middleware('auth')->group(function () {
     // Ketersediaan tempat/kendaraan untuk formulir (cek bentrok sebelum simpan).
     Route::get('agenda/ketersediaan', [AgendaController::class, 'ketersediaan'])->name('agenda.ketersediaan');
     Route::post('agenda', [AgendaController::class, 'store'])->name('agenda.store');
+    // Persetujuan peminjaman & penandaan kendaraan kembali (khusus administrator).
+    Route::post('agenda/{agenda}/setujui', [AgendaController::class, 'approve'])->name('agenda.approve');
+    Route::post('agenda/{agenda}/tolak', [AgendaController::class, 'reject'])->name('agenda.reject');
+    Route::post('agenda/{agenda}/kembali', [AgendaController::class, 'markReturned'])->name('agenda.return');
     Route::put('agenda/{agenda}', [AgendaController::class, 'update'])->name('agenda.update');
     Route::delete('agenda/{agenda}', [AgendaController::class, 'destroy'])->name('agenda.destroy');
 

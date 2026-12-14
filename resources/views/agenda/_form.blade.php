@@ -77,32 +77,27 @@
                         <x-form-error field="jenis_pinjaman" />
                     </div>
 
-                    {{-- Status peminjaman: hanya untuk kendaraan. --}}
-                    <div data-agenda-status-wrap class="hidden">
-                        <label for="status" class="form-label">
-                            <x-icon name="check-circle" class="size-4 text-zinc-400" />
-                            Status Kendaraan
-                            <span class="text-rose-500" aria-hidden="true">*</span>
-                        </label>
-
-                        <select id="status" name="status" data-agenda-status
-                            @error('status') aria-invalid="true" aria-describedby="status-error" @enderror
-                            @class(['form-input', 'form-input-error' => $errors->has('status')])>
-                            <option value="" @selected(blank(old('status'))) hidden>Pilih status</option>
-
-                            @foreach (\App\Models\Agenda::STATUS_PINJAMAN as $value => $label)
-                                <option value="{{ $value }}" @selected(old('status', \App\Models\Agenda::STATUS_TERSEDIA) === $value)>
-                                    {{ $label }}
-                                </option>
-                            @endforeach
-                        </select>
-
-                        <p class="mt-1.5 text-xs text-zinc-400">
-                            Selama berstatus Dipinjam, kendaraan tidak bisa dipinjam pada tanggal mana pun sampai status diubah menjadi Tersedia.
+                    {{-- Status kendaraan diatur melalui aksi tabel "Tandai
+                         Kendaraan Tersedia" agar tanggal kembali ikut tercatat. --}}
+                    @if (auth()->user()?->isAdmin())
+                        <p data-agenda-status-hint
+                            class="hidden items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+                            <x-icon name="arrow-path" class="mt-px size-3.5 shrink-0" />
+                            <span>
+                                Status kendaraan diatur dari tabel agenda: gunakan tombol
+                                <span class="font-semibold">tandai tersedia</span> untuk mencatat tanggal kembali.
+                            </span>
                         </p>
+                    @endif
 
-                        <x-form-error field="status" />
-                    </div>
+                    @unless (auth()->user()?->isAdmin())
+                        <p
+                            class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                            <x-icon name="bell" class="mt-px size-3.5 shrink-0" />
+                            <span>Akun bidang hanya mengajukan peminjaman. Administrator akan menyetujui atau
+                                menolak permintaan ini.</span>
+                        </p>
+                    @endunless
 
                     {{-- Rentang jam pemakaian: hanya untuk peminjaman ruangan. --}}
                     <div data-agenda-jam-wrap class="hidden">

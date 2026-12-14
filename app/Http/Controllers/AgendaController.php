@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\AgendaRequest;
 use App\Models\Agenda;
+use App\Models\AgendaView;
+use App\Services\WhatsappNotifier;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -13,6 +15,8 @@ use Illuminate\Validation\Rule;
 
 class AgendaController extends Controller
 {
+    public function __construct(private readonly WhatsappNotifier $notifier) {}
+
     /**
      * Pilihan jumlah baris per halaman (slice data), terkecil 10.
      *
@@ -34,7 +38,16 @@ class AgendaController extends Controller
             $perPage = self::DEFAULT_PER_PAGE;
         }
 
-        $agendas = Agenda::query()
+        $user = $request->user();
+
+        // Membuka menu Agenda dianggap sudah melihat seluruh notifikasi
+        // (permintaan baru bagi admin, tanggapan baru bagi akun bidang).
+        AgendaView::markSeen($user);
+
+        $baseQuery = Agenda::query()->visibleTo($user);
+
+        $agendas = (clone $baseQuery)
+            ->with(['requester', 'reviewer'])
             ->search($search)
             ->orderByDesc('date')
             ->orderByDesc('id')
@@ -46,8 +59,9 @@ class AgendaController extends Controller
             'search' => $search,
             'perPage' => $perPage,
             'perPageOptions' => self::PER_PAGE_OPTIONS,
-            'totalAgendas' => Agenda::query()->count(),
-            'upcomingAgendas' => Agenda::query()->whereDate('date', '>=', today())->count(),
+            'totalAgendas' => (clone $baseQuery)->count(),
+            'upcomingAgendas' => (clone $baseQuery)->whereDate('date', '>=', today())->count(),
+            'pendingAgendas' => Agenda::query()->pendingApproval()->count(),
             'openForm' => session('open_form'),
             'openFormId' => session('open_form_id'),
         ];
@@ -61,14 +75,46 @@ class AgendaController extends Controller
 
     /**
      * Simpan agenda baru.
+     *
+     * Administrator langsung membuat agenda yang disetujui. Akun bidang hanya
+     * mengajukan permintaan; administrator menerima notifikasi WhatsApp dan
+     * memutuskan lewat menu Agenda.
      */
     public function store(AgendaRequest $request): RedirectResponse
     {
-        $agenda = Agenda::create($this->attributes($request->validated()));
+        $user = $request->user();
+        $isAdmin = $user->isAdmin();
+
+        $attributes = $this->attributes($request->validated());
+        $attributes['approval_status'] = $isAdmin
+            ? Agenda::APPROVAL_APPROVED
+            : Agenda::APPROVAL_PENDING;
+        $attributes['requested_by'] = $isAdmin ? null : $user->id;
+
+        // Permintaan yang belum disetujui belum dianggap sedang dipinjam.
+        if (! $isAdmin) {
+            $attributes['status'] = null;
+            $attributes['tanggal_kembali'] = null;
+        }
+
+        $agenda = Agenda::create($attributes);
+
+        $message = $isAdmin
+            ? 'Agenda tanggal '.$agenda->date?->locale('id')->translatedFormat('j F Y').' berhasil ditambahkan.'
+            : 'Permintaan peminjaman tanggal '.$agenda->date?->locale('id')->translatedFormat('j F Y')
+                .' terkirim. Administrator akan menyetujuinya.';
+
+        if (! $isAdmin) {
+            $notice = $this->notifier->notifyAgendaRequest($agenda);
+
+            if (filled($notice['message'] ?? null)) {
+                $message .= ' '.$notice['message'];
+            }
+        }
 
         return redirect()
             ->route('agenda.index')
-            ->with('status', 'Agenda tanggal '.$agenda->date?->locale('id')->translatedFormat('j F Y').' berhasil ditambahkan.');
+            ->with('status', $message);
     }
 
     /**
@@ -76,11 +122,115 @@ class AgendaController extends Controller
      */
     public function update(AgendaRequest $request, Agenda $agenda): RedirectResponse
     {
-        $agenda->update($this->attributes($request->validated()));
+        $user = $request->user();
+
+        abort_unless($agenda->canBeEditedBy($user), 403);
+
+        $attributes = $this->attributes($request->validated());
+
+        // Permintaan yang masih menunggu tetap menunggu setelah diubah; status
+        // kendaraan baru ditentukan saat administrator menyetujui.
+        if ($agenda->isPending()) {
+            $attributes['status'] = null;
+            $attributes['tanggal_kembali'] = null;
+        }
+
+        $agenda->update($attributes);
 
         return redirect()
             ->route('agenda.index')
             ->with('status', 'Agenda tanggal '.$agenda->date?->locale('id')->translatedFormat('j F Y').' berhasil diperbarui.');
+    }
+
+    /**
+     * Setujui permintaan peminjaman (khusus administrator).
+     */
+    public function approve(Request $request, Agenda $agenda): RedirectResponse
+    {
+        abort_unless($request->user()?->isAdmin() === true, 403);
+        abort_unless($agenda->isPending(), 404);
+
+        $agenda->forceFill([
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+            'review_note' => null,
+            // Kendaraan langsung dianggap dipinjam sampai ditandai kembali.
+            'status' => $agenda->jenis_pinjaman === 'kendaraan'
+                ? Agenda::STATUS_DIPINJAM
+                : null,
+        ])->save();
+
+        $notice = $this->notifier->notifyAgendaReviewed($agenda, true);
+        $message = 'Permintaan peminjaman '.$agenda->place.' disetujui.';
+
+        if (filled($notice['message'] ?? null)) {
+            $message .= ' '.$notice['message'];
+        }
+
+        return redirect()
+            ->route('agenda.index')
+            ->with('status', $message);
+    }
+
+    /**
+     * Tolak permintaan peminjaman (khusus administrator).
+     */
+    public function reject(Request $request, Agenda $agenda): RedirectResponse
+    {
+        abort_unless($request->user()?->isAdmin() === true, 403);
+        abort_unless($agenda->isPending(), 404);
+
+        $validated = $request->validate([
+            'review_note' => ['nullable', 'string', 'max:255'],
+        ], [], ['review_note' => 'alasan penolakan']);
+
+        $agenda->forceFill([
+            'approval_status' => Agenda::APPROVAL_REJECTED,
+            'reviewed_by' => $request->user()->id,
+            'reviewed_at' => now(),
+            'review_note' => $validated['review_note'] ?? null,
+            'status' => null,
+            'tanggal_kembali' => null,
+        ])->save();
+
+        $notice = $this->notifier->notifyAgendaReviewed($agenda, false);
+        $message = 'Permintaan peminjaman '.$agenda->place.' ditolak.';
+
+        if (filled($notice['message'] ?? null)) {
+            $message .= ' '.$notice['message'];
+        }
+
+        return redirect()
+            ->route('agenda.index')
+            ->with('status', $message);
+    }
+
+    /**
+     * Tandai kendaraan sudah kembali (status dipinjam -> tersedia) beserta
+     * tanggal kembalinya (khusus administrator).
+     */
+    public function markReturned(Request $request, Agenda $agenda): RedirectResponse
+    {
+        abort_unless($request->user()?->isAdmin() === true, 403);
+        abort_unless($agenda->jenis_pinjaman === 'kendaraan' && $agenda->status === Agenda::STATUS_DIPINJAM, 404);
+
+        $validated = $request->validate([
+            'tanggal_kembali' => ['required', 'date'],
+        ], [
+            'tanggal_kembali.required' => 'Tanggal kembali wajib diisi.',
+            'tanggal_kembali.date' => 'Tanggal kembali tidak valid.',
+        ], ['tanggal_kembali' => 'tanggal kembali']);
+
+        $agenda->forceFill([
+            'status' => Agenda::STATUS_TERSEDIA,
+            'tanggal_kembali' => $validated['tanggal_kembali'],
+        ])->save();
+
+        return redirect()
+            ->route('agenda.index')
+            ->with('status', 'Kendaraan '.$agenda->place.' ditandai tersedia per '
+                .$agenda->tanggalKembaliLabel().'.');
     }
 
     /**
@@ -101,6 +251,7 @@ class AgendaController extends Controller
         if ($jenis !== 'kendaraan') {
             $data['tujuan'] = null;
             $data['status'] = null;
+            $data['tanggal_kembali'] = null;
         }
 
         if ($jenis !== 'kendaraan' || $place !== Agenda::OPSI_LAINNYA) {
@@ -151,8 +302,10 @@ class AgendaController extends Controller
     /**
      * Hapus agenda.
      */
-    public function destroy(Agenda $agenda): RedirectResponse
+    public function destroy(Request $request, Agenda $agenda): RedirectResponse
     {
+        abort_unless($agenda->canBeDeletedBy($request->user()), 403);
+
         $date = $agenda->date?->locale('id')->translatedFormat('j F Y');
 
         $agenda->delete();

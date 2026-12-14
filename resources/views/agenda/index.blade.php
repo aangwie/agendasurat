@@ -43,6 +43,19 @@
             </article>
         </section>
 
+        @if ((auth()->user()?->isAdmin() ?? false) && ($pendingAgendas ?? 0) > 0)
+            <section
+                class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <x-icon name="bell" class="mt-0.5 size-5 shrink-0 text-amber-500" />
+                <p>
+                    Ada <strong>{{ number_format($pendingAgendas, 0, ',', '.') }}</strong> permintaan peminjaman
+                    ruangan/kendaraan yang menunggu persetujuan. Gunakan tombol
+                    <span class="font-semibold">setujui</span> atau
+                    <span class="font-semibold">tolak</span> pada kolom Aksi.
+                </p>
+            </section>
+        @endif
+
         {{-- Toolbar --}}
         <section class="card p-4 sm:p-5">
             <form method="GET" action="{{ route('agenda.index') }}" data-table-form
@@ -85,5 +98,6 @@
         </section>
 
         @include('agenda._form')
+        @include('agenda._return_modal')
     </div>
 </x-layouts.app>

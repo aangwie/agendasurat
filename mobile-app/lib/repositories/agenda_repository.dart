@@ -1,6 +1,8 @@
 import '../core/api/api_client.dart';
+import '../core/utils/formatters.dart';
 import '../core/utils/json_utils.dart';
 import '../models/agenda.dart';
+import '../models/agenda_notification.dart';
 
 /// Agenda kegiatan & peminjaman ruangan/kendaraan.
 class AgendaRepository {
@@ -43,6 +45,49 @@ class AgendaRepository {
   Future<String> delete(int id) async {
     final json = await _api.delete('/api/v1/agenda/$id');
     return asStringOr(json['message'], 'Agenda berhasil dihapus.');
+  }
+
+  /// Setujui permintaan peminjaman (khusus administrator).
+  Future<String> approve(int id) async {
+    final json = await _api.post('/api/v1/agenda/$id/setujui');
+    return asStringOr(json['message'], 'Permintaan peminjaman disetujui.');
+  }
+
+  /// Tolak permintaan peminjaman beserta alasan opsional (khusus admin).
+  Future<String> reject(int id, {String? note}) async {
+    final json = await _api.post(
+      '/api/v1/agenda/$id/tolak',
+      body: <String, dynamic>{'review_note': note},
+    );
+    return asStringOr(json['message'], 'Permintaan peminjaman ditolak.');
+  }
+
+  /// Tandai kendaraan sudah kembali (dipinjam -> tersedia).
+  Future<String> markReturned(
+    int id, {
+    required DateTime tanggalKembali,
+  }) async {
+    final json = await _api.post(
+      '/api/v1/agenda/$id/kembali',
+      body: <String, dynamic>{
+        'tanggal_kembali': toApiDate(tanggalKembali),
+      },
+    );
+    return asStringOr(
+      json['message'],
+      'Kendaraan ditandai tersedia.',
+    );
+  }
+
+  /// Notifikasi menu Agenda yang belum dilihat (balon tab & notifikasi lokal).
+  Future<AgendaNotificationBatch> notifications() async {
+    final json = await _api.get('/api/v1/agenda/notifications');
+    return AgendaNotificationBatch.fromJson(json);
+  }
+
+  /// Tandai notifikasi agenda sudah dilihat sehingga balon tab hilang.
+  Future<void> markNotificationsSeen() async {
+    await _api.post('/api/v1/agenda/notifications/seen');
   }
 
   Future<List<AgendaBooking>> availability({

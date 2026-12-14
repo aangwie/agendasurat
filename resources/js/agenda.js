@@ -1,3 +1,4 @@
+import Swal from 'sweetalert2';
 import { refreshDateDisplays } from './date-display';
 
 /**
@@ -41,7 +42,6 @@ export function initAgendas() {
         jam_selesai: form.querySelector('[data-agenda-jam-selesai]'),
         place: form.querySelector('[data-agenda-place-value]'),
         jenis_pinjaman: form.querySelector('[data-agenda-jenis]'),
-        status: form.querySelector('[data-agenda-status]'),
         tujuan: form.querySelector('[name="tujuan"]'),
         keterangan: form.querySelector('[name="keterangan"]'),
         person_in_charge: form.querySelector('[name="person_in_charge"]'),
@@ -54,9 +54,9 @@ export function initAgendas() {
     const tempatLabel = modal.querySelector('[data-agenda-tempat-label]');
     const tempatHint = modal.querySelector('[data-agenda-tempat-hint]');
     const tujuanWrap = modal.querySelector('[data-agenda-tujuan-wrap]');
-    const statusWrap = modal.querySelector('[data-agenda-status-wrap]');
     const keteranganWrap = modal.querySelector('[data-agenda-keterangan-wrap]');
     const jamWrap = modal.querySelector('[data-agenda-jam-wrap]');
+    const statusHint = modal.querySelector('[data-agenda-status-hint]');
     const bentrokBox = modal.querySelector('[data-agenda-bentrok]');
     const bentrokText = modal.querySelector('[data-agenda-bentrok-text]');
 
@@ -142,14 +142,12 @@ export function initAgendas() {
     };
 
     /**
-     * Bangun ulang opsi dropdown tempat sesuai jenis pinjaman dan status
-     * kendaraan.
+     * Bangun ulang opsi dropdown tempat sesuai jenis pinjaman.
      *
-     * - Status "tersedia": hanya kendaraan yang tersedia yang ditampilkan.
-     * - Status "dipinjam": kendaraan yang sedang dipinjam tetap ditampilkan
-     *   tetapi tidak dapat dipilih.
+     * Kendaraan yang sedang dipinjam atau sudah dipakai pada tanggal tersebut
+     * tetap ditampilkan tetapi tidak dapat dipilih.
      */
-    const buildTempatOptions = (jenis, status = '', preserve = '') => {
+    const buildTempatOptions = (jenis, preserve = '') => {
         if (!tempatSelect) {
             return;
         }
@@ -158,16 +156,6 @@ export function initAgendas() {
         const isKendaraan = jenis === 'kendaraan';
         const { locked, booked } = vehicleState();
         const current = tempatSelect.value;
-
-        // Status "dipinjam" hanya menampilkan kendaraan yang sedang dipinjam.
-        const showOnlyBorrowed = isKendaraan && status === 'dipinjam';
-        const allowed = showOnlyBorrowed
-            ? new Set(options.filter((label) => locked.has(label)))
-            : null;
-
-        if (showOnlyBorrowed && preserve !== '') {
-            allowed.add(preserve);
-        }
 
         tempatSelect.replaceChildren();
 
@@ -188,18 +176,9 @@ export function initAgendas() {
         };
 
         options.forEach((label) => {
-            if (showOnlyBorrowed && !allowed.has(label)) {
-                return;
-            }
-
             const pemakaian = bookings.filter((booking) => booking.place === label);
             const terkunci = locked.has(label);
             const terpakai = booked.has(label);
-
-            // Saat status "tersedia", sembunyikan kendaraan yang tidak tersedia.
-            if (isKendaraan && status === 'tersedia' && (terkunci || terpakai)) {
-                return;
-            }
 
             const option = appendOption(label);
             const disabled = isKendaraan ? (terkunci || terpakai) : terpakai;
@@ -217,11 +196,8 @@ export function initAgendas() {
             }
         });
 
-        // Opsi "Lainnya": selalu ada, kecuali saat hanya menampilkan
-        // kendaraan yang sedang dipinjam.
-        if (!showOnlyBorrowed || allowed.has(OPSI_LAINNYA) || locked.has(OPSI_LAINNYA)) {
-            appendOption(OPSI_LAINNYA);
-        }
+        // Opsi "Lainnya" selalu tersedia.
+        appendOption(OPSI_LAINNYA);
 
         // Pertahankan pilihan selama opsinya masih tersedia.
         if (current !== '') {
@@ -247,20 +223,12 @@ export function initAgendas() {
         const hasDropdown = jenis === 'ruangan' || jenis === 'kendaraan';
         const isKendaraan = jenis === 'kendaraan';
 
-        if (isKendaraan && fields.status && fields.status.value === '') {
-            fields.status.value = 'tersedia';
-        } else if (!isKendaraan && fields.status) {
-            fields.status.value = '';
-        }
-
-        const status = fields.status?.value ?? '';
-
         // Simpan pilihan dropdown sebelum opsinya dibangun ulang.
         const selected = tempatSelect?.value ?? '';
         const previous = (fields.place?.value ?? '').trim();
         const preserve = keepValue && previous !== '' ? previous : selected;
 
-        buildTempatOptions(jenis, status, preserve);
+        buildTempatOptions(jenis, preserve);
         tempatSelect?.classList.toggle('hidden', !hasDropdown);
 
         if (tempatLabel) {
@@ -334,18 +302,17 @@ export function initAgendas() {
                 tempatHint.textContent = isLainnya
                     ? 'Tulis nama ruangan karena memilih opsi Lainnya.'
                     : 'Pilih salah satu ruangan yang tersedia.';
-            } else if (status === 'dipinjam') {
-                tempatHint.textContent = 'Kendaraan yang sedang dipinjam ditampilkan tetapi tidak dapat dipilih.';
             } else {
                 tempatHint.textContent = 'Pilih kendaraan yang tersedia; isi Keterangan bila memilih Lainnya.';
             }
         }
 
-        statusWrap?.classList.toggle('hidden', !isKendaraan);
-        fields.status?.toggleAttribute('required', isKendaraan);
-
         tujuanWrap?.classList.toggle('hidden', !isKendaraan);
         fields.tujuan?.toggleAttribute('required', isKendaraan);
+
+        // Petunjuk status kendaraan hanya relevan untuk jenis kendaraan.
+        statusHint?.classList.toggle('hidden', !isKendaraan);
+        statusHint?.classList.toggle('flex', isKendaraan);
 
         keteranganWrap?.classList.toggle('hidden', !(jenis === 'kendaraan' && isLainnya));
         fields.keterangan?.toggleAttribute('required', jenis === 'kendaraan' && isLainnya);
@@ -564,11 +531,6 @@ export function initAgendas() {
         refreshAvailability({ immediate: true });
     });
 
-    // Status kendaraan menentukan kendaraan mana yang ditampilkan.
-    fields.status?.addEventListener('change', () => {
-        syncTempat({ keepValue: true });
-    });
-
     // Tanggal menentukan pemakaian tempat pada hari tersebut.
     fields.date?.addEventListener('change', () => refreshAvailability({ immediate: true }));
 
@@ -613,16 +575,23 @@ export function initAgendas() {
 
         const editButton = event.target.closest('[data-agenda-edit]');
 
-        if (!editButton) {
+        if (editButton) {
+            event.preventDefault();
+
+            try {
+                openEdit(JSON.parse(editButton.dataset.agendaPayload ?? '{}'));
+            } catch (error) {
+                /* payload tidak valid: abaikan */
+            }
+
             return;
         }
 
-        event.preventDefault();
+        const returnButton = event.target.closest('[data-agenda-return]');
 
-        try {
-            openEdit(JSON.parse(editButton.dataset.agendaPayload ?? '{}'));
-        } catch (error) {
-            /* payload tidak valid: abaikan */
+        if (returnButton) {
+            event.preventDefault();
+            openReturn(returnButton);
         }
     });
 
@@ -659,6 +628,131 @@ export function initAgendas() {
             event.preventDefault();
             first.focus();
         }
+    });
+
+    // Modal "Tandai Kendaraan Tersedia" (dipinjam -> tersedia).
+    const returnModal = document.querySelector('[data-agenda-return-modal]');
+    const returnForm = returnModal?.querySelector('[data-return-form]');
+    const returnPlace = returnModal?.querySelector('[data-return-place]');
+    const returnDateLabel = returnModal?.querySelector('[data-return-date]');
+    const returnDateInput = returnModal?.querySelector('[name="tanggal_kembali"]');
+    let returnFocused = null;
+
+    const formatTanggal = (value) => {
+        if (!value) {
+            return '—';
+        }
+
+        const date = new Date(`${value}T00:00:00`);
+
+        if (Number.isNaN(date.getTime())) {
+            return value;
+        }
+
+        return new Intl.DateTimeFormat('id-ID', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        }).format(date);
+    };
+
+    const openReturn = (button) => {
+        if (!returnModal || !returnForm) {
+            return;
+        }
+
+        returnFocused = document.activeElement;
+        returnForm.setAttribute('action', button.dataset.returnUrl ?? '');
+
+        if (returnPlace) {
+            returnPlace.textContent = button.dataset.place ?? '—';
+        }
+
+        if (returnDateLabel) {
+            returnDateLabel.textContent = `Dipinjam pada ${formatTanggal(button.dataset.date)}`;
+        }
+
+        if (returnDateInput) {
+            returnDateInput.value = button.dataset.date || new Date().toISOString().slice(0, 10);
+        }
+
+        returnModal.classList.remove('hidden');
+        returnModal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('overflow-hidden');
+
+        window.setTimeout(() => returnDateInput?.focus({ preventScroll: true }), 50);
+    };
+
+    const closeReturn = () => {
+        if (!returnModal) {
+            return;
+        }
+
+        returnModal.classList.add('hidden');
+        returnModal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('overflow-hidden');
+
+        if (returnFocused instanceof HTMLElement) {
+            returnFocused.focus({ preventScroll: true });
+        }
+    };
+
+    returnModal?.querySelectorAll('[data-return-close], [data-return-backdrop]').forEach((button) => {
+        button.addEventListener('click', closeReturn);
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && returnModal && !returnModal.classList.contains('hidden')) {
+            closeReturn();
+        }
+    });
+
+    // Penolakan permintaan: minta alasan (opsional) lalu kirim formulir.
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+
+        if (!(form instanceof HTMLFormElement)
+            || !form.matches('[data-agenda-reject]')
+            || form.dataset.confirmed === 'true') {
+            return;
+        }
+
+        event.preventDefault();
+
+        Swal.fire({
+            title: 'Tolak permintaan?',
+            html: `<p class="text-sm text-zinc-600">Permintaan peminjaman <strong>${form.dataset.place ?? ''}</strong> pada ${form.dataset.date ?? '—'} akan ditolak.</p>`,
+            input: 'textarea',
+            inputLabel: 'Alasan penolakan (opsional)',
+            inputPlaceholder: 'Contoh: jadwal bentrok dengan kegiatan lain',
+            inputAttributes: { maxlength: 255 },
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Ya, tolak',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#e11d48',
+            cancelButtonColor: '#52525b',
+            reverseButtons: true,
+            focusCancel: true,
+            customClass: {
+                popup: 'rounded-2xl font-sans',
+                confirmButton: 'rounded-xl',
+                cancelButton: 'rounded-xl',
+            },
+        }).then((result) => {
+            if (!result.isConfirmed) {
+                return;
+            }
+
+            const note = form.querySelector('[name="review_note"]');
+
+            if (note) {
+                note.value = result.value ?? '';
+            }
+
+            form.dataset.confirmed = 'true';
+            form.submit();
+        });
     });
 
     const openForm = root.dataset.openForm;

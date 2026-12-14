@@ -8,6 +8,10 @@
     // (menunggu) ditambah yang sudah disetujui (nomor terbit), per jenis surat.
     $letterNumberBadges = \App\Models\LetterNumberRequest::sidebarBadges($user);
 
+    // Balon notifikasi menu Agenda: permintaan baru (admin) atau tanggapan
+    // baru atas permintaan peminjaman (akun bidang).
+    $agendaBadge = \App\Models\Agenda::sidebarBadge($user);
+
     // Angka besar diringkas agar balon tetap rapi di sidebar.
     $badgeLabel = static fn (array $badge): ?string => match (true) {
         ($badge['total'] ?? 0) <= 0 => null,
@@ -16,6 +20,9 @@
     };
 
     $badgeTitle = static fn (array $badge): ?string => \App\Models\LetterNumberRequest::sidebarBadgeTitle($badge);
+
+    $agendaBadgeLabel = $badgeLabel($agendaBadge);
+    $agendaBadgeTitle = \App\Models\Agenda::sidebarBadgeTitle($agendaBadge);
 
     $navigation = [
         [
@@ -44,7 +51,8 @@
                 ],
                 // SK Kadis hanya untuk administrator.
                 ['title' => 'SK Kadis', 'icon' => 'document-text', 'route' => 'sk-kadis.index', 'adminOnly' => true],
-                ['title' => 'Agenda', 'icon' => 'calendar', 'route' => 'agenda.index'],
+                ['title' => 'Agenda', 'icon' => 'calendar', 'route' => 'agenda.index',
+                    'badge' => $agendaBadgeLabel, 'badgeTitle' => $agendaBadgeTitle],
                 ['title' => 'Jadwal Kegiatan', 'icon' => 'bell', 'route' => 'jadwal-kegiatan.index'],
                 ['title' => 'Klasifikasi', 'icon' => 'folder', 'route' => 'klasifikasi.index'],
                 ['title' => 'Kode Wilayah', 'icon' => 'map-pin', 'route' => 'kode-wilayah.index'],

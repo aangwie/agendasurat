@@ -72,6 +72,32 @@ class Agenda extends Model
     public const STATUS_TERSEDIA = 'tersedia';
 
     /**
+     * Permintaan peminjaman masih menunggu persetujuan administrator.
+     */
+    public const APPROVAL_PENDING = 'pending';
+
+    /**
+     * Permintaan peminjaman sudah disetujui administrator.
+     */
+    public const APPROVAL_APPROVED = 'approved';
+
+    /**
+     * Permintaan peminjaman ditolak administrator.
+     */
+    public const APPROVAL_REJECTED = 'rejected';
+
+    /**
+     * Pilihan status persetujuan peminjaman.
+     *
+     * @var array<string, string>
+     */
+    public const APPROVAL_STATUSES = [
+        self::APPROVAL_PENDING => 'Menunggu persetujuan',
+        self::APPROVAL_APPROVED => 'Disetujui',
+        self::APPROVAL_REJECTED => 'Ditolak',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -83,11 +109,28 @@ class Agenda extends Model
         'place',
         'jenis_pinjaman',
         'status',
+        'approval_status',
+        'requested_by',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
+        'tanggal_kembali',
         'tujuan',
         'keterangan',
         'person_in_charge',
         'participants',
         'jumlah_peserta',
+    ];
+
+    /**
+     * Nilai awal atribut model.
+     *
+     * Agenda lama (tanpa data persetujuan) dianggap sudah disetujui.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'approval_status' => self::APPROVAL_APPROVED,
     ];
 
     /**
@@ -99,8 +142,250 @@ class Agenda extends Model
     {
         return [
             'date' => 'date',
+            'tanggal_kembali' => 'date',
+            'reviewed_at' => 'datetime',
             'jumlah_peserta' => 'integer',
         ];
+    }
+
+    /**
+     * Akun bidang yang mengajukan peminjaman.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<User, $this>
+     */
+    public function requester(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    /**
+     * Administrator yang menyetujui/menolak permintaan.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo<User, $this>
+     */
+    public function reviewer(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
+
+    /**
+     * Label status persetujuan, mis. "Menunggu persetujuan".
+     */
+    public function approvalLabel(): string
+    {
+        return self::APPROVAL_STATUSES[(string) $this->approval_status] ?? 'Disetujui';
+    }
+
+    /**
+     * Apakah permintaan masih menunggu persetujuan administrator?
+     */
+    public function isPending(): bool
+    {
+        return $this->approval_status === self::APPROVAL_PENDING;
+    }
+
+    /**
+     * Apakah permintaan sudah disetujui administrator?
+     */
+    public function isApproved(): bool
+    {
+        return $this->approval_status === self::APPROVAL_APPROVED;
+    }
+
+    /**
+     * Apakah permintaan ditolak administrator?
+     */
+    public function isRejected(): bool
+    {
+        return $this->approval_status === self::APPROVAL_REJECTED;
+    }
+
+    /**
+     * Tanggal kembali kendaraan dalam format Indonesia.
+     */
+    public function tanggalKembaliLabel(): ?string
+    {
+        return $this->tanggal_kembali?->locale('id')->translatedFormat('j F Y');
+    }
+
+    /**
+     * Apakah agenda ini milik pengguna (permintaan yang diajukan sendiri)?
+     */
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->requested_by !== null && (int) $this->requested_by === (int) $user->id;
+    }
+
+    /**
+     * Administrator boleh menyetujui permintaan yang masih menunggu.
+     */
+    public function canBeApprovedBy(User $user): bool
+    {
+        return $user->isAdmin() && $this->isPending();
+    }
+
+    /**
+     * Administrator boleh menandai kendaraan sudah kembali (dipinjam -> tersedia).
+     */
+    public function canBeReturnedBy(User $user): bool
+    {
+        return $user->isAdmin()
+            && $this->jenis_pinjaman === 'kendaraan'
+            && $this->isApproved()
+            && $this->status === self::STATUS_DIPINJAM;
+    }
+
+    /**
+     * Administrator boleh mengubah seluruh agenda; akun bidang hanya boleh
+     * mengubah permintaannya sendiri yang masih menunggu persetujuan.
+     */
+    public function canBeEditedBy(User $user): bool
+    {
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return $this->isOwnedBy($user) && $this->isPending();
+    }
+
+    /**
+     * Administrator boleh menghapus seluruh agenda; akun bidang hanya boleh
+     * menghapus permintaannya sendiri yang masih menunggu persetujuan.
+     */
+    public function canBeDeletedBy(User $user): bool
+    {
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return $this->isOwnedBy($user) && $this->isPending();
+    }
+
+    /**
+     * Batasi kueri pada agenda yang boleh dilihat pengguna.
+     *
+     * Administrator melihat semua agenda. Akun bidang melihat agenda yang sudah
+     * disetujui ditambah permintaannya sendiri (termasuk yang ditolak).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        if ($user === null || $user->isAdmin()) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $query) use ($user): void {
+            $query->where('approval_status', self::APPROVAL_APPROVED)
+                ->orWhere('requested_by', $user->id);
+        });
+    }
+
+    /**
+     * Batasi kueri pada permintaan yang masih menunggu persetujuan.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopePendingApproval(Builder $query): void
+    {
+        $query->where('approval_status', self::APPROVAL_PENDING);
+    }
+
+    /**
+     * Rincian balon notifikasi menu Agenda.
+     *
+     * - Administrator: jumlah permintaan peminjaman yang belum dilihat.
+     * - Akun bidang: jumlah tanggapan (disetujui/ditolak) atas permintaannya
+     *   yang belum dilihat.
+     *
+     * @return array{pending: int, reviewed: int, total: int}
+     */
+    public static function sidebarBadge(?User $user): array
+    {
+        $badge = ['pending' => 0, 'reviewed' => 0, 'total' => 0];
+
+        if ($user === null) {
+            return $badge;
+        }
+
+        $seenAt = AgendaView::seenAt($user);
+
+        if ($user->isAdmin()) {
+            $query = self::query()->pendingApproval();
+
+            if ($seenAt !== null) {
+                $query->where('created_at', '>', $seenAt);
+            }
+
+            $badge['pending'] = $query->count();
+        } else {
+            $query = self::query()
+                ->where('requested_by', $user->id)
+                ->whereNotNull('reviewed_at');
+
+            if ($seenAt !== null) {
+                $query->where('reviewed_at', '>', $seenAt);
+            }
+
+            $badge['reviewed'] = $query->count();
+        }
+
+        $badge['total'] = $badge['pending'] + $badge['reviewed'];
+
+        return $badge;
+    }
+
+    /**
+     * Keterangan balon notifikasi, mis. "2 permintaan menunggu persetujuan".
+     *
+     * @param  array{pending: int, reviewed: int, total: int}  $badge
+     */
+    public static function sidebarBadgeTitle(array $badge): ?string
+    {
+        if (($badge['total'] ?? 0) <= 0) {
+            return null;
+        }
+
+        return ($badge['pending'] ?? 0) > 0
+            ? ($badge['pending'] ?? 0).' permintaan menunggu persetujuan'
+            : ($badge['reviewed'] ?? 0).' tanggapan baru';
+    }
+
+    /**
+     * Agenda yang belum dilihat pengguna (untuk notifikasi aplikasi Android).
+     *
+     * Isinya sama dengan angka balon: permintaan baru bagi administrator dan
+     * tanggapan baru bagi akun bidang.
+     *
+     * @return \Illuminate\Support\Collection<int, self>
+     */
+    public static function unseenFor(?User $user, int $limit = 20): \Illuminate\Support\Collection
+    {
+        if ($user === null) {
+            return collect();
+        }
+
+        $seenAt = AgendaView::seenAt($user);
+
+        if ($user->isAdmin()) {
+            $query = self::query()->pendingApproval()->with('requester');
+
+            if ($seenAt !== null) {
+                $query->where('created_at', '>', $seenAt);
+            }
+        } else {
+            $query = self::query()
+                ->where('requested_by', $user->id)
+                ->whereNotNull('reviewed_at')
+                ->with('reviewer');
+
+            if ($seenAt !== null) {
+                $query->where('reviewed_at', '>', $seenAt);
+            }
+        }
+
+        return $query->orderByDesc('id')->limit($limit)->get();
     }
 
     /**
@@ -198,7 +483,9 @@ class Agenda extends Model
 
         $query = static::query()
             ->where('jenis_pinjaman', $jenis)
-            ->where('place', $tempat);
+            ->where('place', $tempat)
+            // Permintaan yang ditolak tidak mengunci tempat/kendaraan.
+            ->where('approval_status', '<>', self::APPROVAL_REJECTED);
 
         if ($kecualiId !== null) {
             $query->whereKeyNot($kecualiId);
@@ -242,7 +529,7 @@ class Agenda extends Model
      * meskipun tanggalnya berbeda karena kendaraan tersebut terkunci sampai
      * statusnya diubah menjadi "tersedia".
      *
-     * @return \Illuminate\Support\Collection<int, array{id: int, date: ?string, place: string, jam_mulai: ?string, jam_selesai: ?string, status: ?string, acara: string}>
+     * @return \Illuminate\Support\Collection<int, array{id: int, date: ?string, place: string, jam_mulai: ?string, jam_selesai: ?string, status: ?string, approval_status: ?string, acara: string}>
      */
     public static function pemakaian(
         string $tanggal,
@@ -254,8 +541,9 @@ class Agenda extends Model
         }
 
         return static::query()
-            ->select(['id', 'date', 'place', 'jam_mulai', 'jam_selesai', 'status', 'participants'])
+            ->select(['id', 'date', 'place', 'jam_mulai', 'jam_selesai', 'status', 'participants', 'approval_status'])
             ->where('jenis_pinjaman', $jenis)
+            ->where('approval_status', '<>', self::APPROVAL_REJECTED)
             ->when(
                 $jenis === 'kendaraan',
                 fn (Builder $query) => $query->where(function (Builder $query) use ($tanggal) {
@@ -275,6 +563,7 @@ class Agenda extends Model
                 'jam_mulai' => filled($agenda->jam_mulai) ? substr((string) $agenda->jam_mulai, 0, 5) : null,
                 'jam_selesai' => filled($agenda->jam_selesai) ? substr((string) $agenda->jam_selesai, 0, 5) : null,
                 'status' => $agenda->status,
+                'approval_status' => $agenda->approval_status,
                 'acara' => (string) $agenda->participants,
             ]);
     }

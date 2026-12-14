@@ -121,10 +121,16 @@ Route::prefix('v1')->group(function () {
             Route::delete('sk-kadis/{skKadisLetter}', [SkKadisLetterController::class, 'destroy'])->name('api.sk-kadis.destroy');
         });
 
-        // Agenda kegiatan & peminjaman ruangan/kendaraan (baca & tulis).
+        // Agenda kegiatan & peminjaman ruangan/kendaraan.
+        Route::get('agenda/notifications', [AgendaController::class, 'notifications'])->name('api.agenda.notifications');
+        Route::post('agenda/notifications/seen', [AgendaController::class, 'markNotificationsSeen'])
+            ->name('api.agenda.notifications.seen');
         Route::get('agenda', [AgendaController::class, 'index'])->name('api.agenda.index');
         Route::get('agenda/ketersediaan', [AgendaController::class, 'ketersediaan'])->name('api.agenda.ketersediaan');
         Route::post('agenda', [AgendaController::class, 'store'])->name('api.agenda.store');
+        Route::post('agenda/{agenda}/setujui', [AgendaController::class, 'approve'])->name('api.agenda.approve');
+        Route::post('agenda/{agenda}/tolak', [AgendaController::class, 'reject'])->name('api.agenda.reject');
+        Route::post('agenda/{agenda}/kembali', [AgendaController::class, 'markReturned'])->name('api.agenda.return');
         Route::get('agenda/{agenda}', [AgendaController::class, 'show'])->name('api.agenda.show');
         Route::put('agenda/{agenda}', [AgendaController::class, 'update'])->name('api.agenda.update');
         Route::delete('agenda/{agenda}', [AgendaController::class, 'destroy'])->name('api.agenda.destroy');

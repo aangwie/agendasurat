@@ -14,10 +14,10 @@ class AgendaScreen extends StatefulWidget {
   const AgendaScreen({super.key});
 
   @override
-  State<AgendaScreen> createState() => _AgendaScreenState();
+  State<AgendaScreen> createState() => AgendaScreenState();
 }
 
-class _AgendaScreenState extends State<AgendaScreen> {
+class AgendaScreenState extends State<AgendaScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
@@ -51,6 +51,9 @@ class _AgendaScreenState extends State<AgendaScreen> {
     _searchController.dispose();
     super.dispose();
   }
+
+  /// Muat ulang daftar agenda (dipakai saat tab Agenda dibuka kembali).
+  Future<void> refresh() => _load(reset: true);
 
   void _onScroll() {
     if (!_scrollController.hasClients) {
@@ -172,6 +175,132 @@ class _AgendaScreenState extends State<AgendaScreen> {
     }
   }
 
+  Future<void> _approve(Agenda agenda) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Setujui permintaan?'),
+        content: Text(
+          'Permintaan peminjaman ${agenda.tempatLabel} pada '
+          '${agenda.dateLabel} akan disetujui.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Setujui'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final message = await AppScope.of(context).agenda.approve(agenda.id);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      await _load(reset: true);
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _reject(Agenda agenda) async {
+    final controller = TextEditingController();
+    final note = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Tolak permintaan?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Permintaan peminjaman ${agenda.tempatLabel} pada '
+              '${agenda.dateLabel} akan ditolak.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLength: 255,
+              maxLines: 3,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Alasan penolakan (opsional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Tolak'),
+          ),
+        ],
+      ),
+    );
+
+    controller.dispose();
+
+    if (note == null || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final message = await AppScope.of(context)
+          .agenda
+          .reject(agenda.id, note: note.isEmpty ? null : note);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      await _load(reset: true);
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _markReturned(Agenda agenda) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: 'Tanggal kendaraan kembali',
+    );
+
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final message = await AppScope.of(context)
+          .agenda
+          .markReturned(agenda.id, tanggalKembali: picked);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      await _load(reset: true);
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -277,8 +406,13 @@ class _AgendaScreenState extends State<AgendaScreen> {
           final agenda = _items[index];
           return AgendaTile(
             agenda: agenda,
-            onTap: () => _openForm(agenda: agenda),
-            onDelete: () => _confirmDelete(agenda),
+            onTap: agenda.canEdit ? () => _openForm(agenda: agenda) : null,
+            onApprove: agenda.canApprove ? () => _approve(agenda) : null,
+            onReject: agenda.canApprove ? () => _reject(agenda) : null,
+            onReturn:
+                agenda.canMarkReturned ? () => _markReturned(agenda) : null,
+            onDelete:
+                agenda.canDelete ? () => _confirmDelete(agenda) : null,
           );
         },
       ),

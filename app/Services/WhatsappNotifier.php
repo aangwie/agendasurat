@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Agenda;
 use App\Models\IncomingLetter;
 use App\Models\LetterNumberRequest;
 use App\Models\OutgoingLetter;
@@ -186,6 +187,129 @@ class WhatsappNotifier
         return $result['ok']
             ? ['ok' => true, 'message' => 'Notifikasi nomor surat terkirim ke bidang pemohon.']
             : ['ok' => false, 'message' => (string) ($result['message'] ?? 'Gagal dikirim.')];
+    }
+
+    /**
+     * Beri tahu administrator bahwa ada permintaan peminjaman baru.
+     *
+     * @return array{ok: bool, sent: int, skipped: int, failed: int, message: string}
+     */
+    public function notifyAgendaRequest(Agenda $agenda): array
+    {
+        return $this->notifyAdmins($this->agendaRequestMessage($agenda));
+    }
+
+    /**
+     * Beri tahu pemohon bahwa permintaan peminjamannya disetujui/ditolak.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function notifyAgendaReviewed(Agenda $agenda, bool $approved): array
+    {
+        if (! $this->enabled()) {
+            return ['ok' => false, 'message' => 'Notifikasi WhatsApp dinonaktifkan.'];
+        }
+
+        $phone = filled($agenda->requester?->phone)
+            ? $this->gateway->normalizePhone((string) $agenda->requester->phone)
+            : null;
+
+        if ($phone === null) {
+            return ['ok' => false, 'message' => 'Pemohon belum memiliki nomor WhatsApp.'];
+        }
+
+        if ($phone === $this->gatewayPhone()) {
+            return ['ok' => false, 'message' => 'Nomor pemohon sama dengan nomor gateway.'];
+        }
+
+        $timeout = max(3, (int) config('whatsapp-gateway.notify_timeout', 5));
+
+        $health = $this->gateway->health($timeout);
+
+        if (! $health['ok']) {
+            return ['ok' => false, 'message' => 'Gateway WhatsApp tidak dapat dihubungi.'];
+        }
+
+        try {
+            $result = $this->gateway->send($phone, $this->agendaReviewedMessage($agenda, $approved), $timeout);
+        } catch (Throwable $exception) {
+            return ['ok' => false, 'message' => $exception->getMessage()];
+        }
+
+        return $result['ok']
+            ? ['ok' => true, 'message' => 'Notifikasi tanggapan peminjaman terkirim ke pemohon.']
+            : ['ok' => false, 'message' => (string) ($result['message'] ?? 'Gagal dikirim.')];
+    }
+
+    /**
+     * Isi pesan permintaan peminjaman ruangan/kendaraan untuk administrator.
+     */
+    public function agendaRequestMessage(Agenda $agenda): string
+    {
+        $jenis = match ($agenda->jenis_pinjaman) {
+            'ruangan' => 'Ruangan',
+            'kendaraan' => 'Kendaraan',
+            default => 'Lainnya',
+        };
+
+        $lines = [
+            '*Permintaan Peminjaman '.$jenis.' Baru*',
+            '',
+            '*Tempat / Kendaraan:* '.$agenda->tempatLabel(),
+            '*Tanggal:* '.($agenda->date?->locale('id')->translatedFormat('j F Y') ?? '—'),
+            '*Waktu:* '.($agenda->jenis_pinjaman === 'ruangan' ? $agenda->jamRangeLabel() : 'sepanjang hari'),
+        ];
+
+        if (filled($agenda->tujuan)) {
+            $lines[] = '*Tujuan:* '.$agenda->tujuan;
+        }
+
+        $lines[] = '*Kegiatan:* '.$agenda->participants;
+        $lines[] = '*Penanggung Jawab:* '.$agenda->person_in_charge;
+        $lines[] = '*Pemohon:* '.($agenda->requester?->name ?? '—');
+
+        if (filled($agenda->requester?->kode_bidang)) {
+            $lines[] = '*Kode Bidang:* '.$agenda->requester->kode_bidang;
+        }
+
+        $lines[] = '*Diajukan:* '.($agenda->created_at?->locale('id')->translatedFormat('j F Y, H:i') ?? '—').' WIB';
+        $lines[] = '';
+        $lines[] = 'Setujui atau tolak melalui menu Agenda.';
+        $lines[] = (string) config('app.name', 'Agenda Surat');
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Isi pesan tanggapan peminjaman untuk pemohon.
+     */
+    public function agendaReviewedMessage(Agenda $agenda, bool $approved): string
+    {
+        $lines = [
+            $approved ? '*Permintaan Peminjaman Disetujui*' : '*Permintaan Peminjaman Ditolak*',
+            '',
+            '*Tempat / Kendaraan:* '.$agenda->tempatLabel(),
+            '*Tanggal:* '.($agenda->date?->locale('id')->translatedFormat('j F Y') ?? '—'),
+            '*Waktu:* '.($agenda->jenis_pinjaman === 'ruangan' ? $agenda->jamRangeLabel() : 'sepanjang hari'),
+            '*Kegiatan:* '.$agenda->participants,
+        ];
+
+        if ($approved) {
+            $lines[] = '';
+            $lines[] = 'Peminjaman Anda sudah disetujui. Silakan digunakan sesuai jadwal.';
+        } else {
+            if (filled($agenda->review_note)) {
+                $lines[] = '*Alasan:* '.$agenda->review_note;
+            }
+
+            $lines[] = '';
+            $lines[] = 'Permintaan peminjaman ini ditolak administrator.';
+        }
+
+        $lines[] = 'Ditanggapi '.now()->locale('id')->translatedFormat('j F Y, H:i').' WIB.';
+        $lines[] = (string) config('app.name', 'Agenda Surat');
+
+        return implode("\n", $lines);
     }
 
     /**

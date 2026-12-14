@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/state/app_scope.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/app_card.dart';
 import '../../models/agenda.dart';
@@ -35,6 +36,7 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
 
   String? _placeOption;
   String? _status;
+  DateTime? _tanggalKembali;
   AppMeta _meta = AppMeta.empty;
   List<AgendaBooking> _bookings = <AgendaBooking>[];
   bool _loadingAvailability = false;
@@ -61,7 +63,8 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
     final agenda = widget.agenda;
     _date = agenda?.date ?? DateTime.now();
     _jenis = agenda?.jenisPinjaman ?? 'ruangan';
-    _status = agenda?.status ?? 'tersedia';
+    _status = agenda?.status ?? 'dipinjam';
+    _tanggalKembali = agenda?.tanggalKembali;
     _jamMulai = parseJam(agenda?.jamMulai) ??
         const TimeOfDay(hour: 8, minute: 0);
     _jamSelesai = parseJam(agenda?.jamSelesai) ??
@@ -217,6 +220,22 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
     });
   }
 
+  Future<void> _pickTanggalKembali() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _tanggalKembali ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      helpText: 'Tanggal kendaraan kembali',
+    );
+
+    if (picked == null) {
+      return;
+    }
+
+    setState(() => _tanggalKembali = picked);
+  }
+
   void _snack(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
@@ -252,6 +271,7 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
       return;
     }
 
+    final isAdmin = AppScope.of(context).session.user?.isAdmin ?? false;
     final place = _resolvedPlace();
     if (place.isEmpty) {
       _snack('Tempat wajib diisi.');
@@ -260,6 +280,14 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
 
     if (_jenis == 'kendaraan' && _tujuanController.text.trim().isEmpty) {
       _snack('Tujuan wajib diisi bila memilih kendaraan.');
+      return;
+    }
+
+    if (isAdmin &&
+        _jenis == 'kendaraan' &&
+        _status == 'tersedia' &&
+        _tanggalKembali == null) {
+      _snack('Tanggal kembali wajib diisi bila kendaraan berstatus Tersedia.');
       return;
     }
 
@@ -294,7 +322,12 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
       'tujuan': _jenis == 'kendaraan'
           ? _tujuanController.text.trim()
           : null,
-      'status': _jenis == 'kendaraan' ? (_status ?? 'tersedia') : null,
+      'status': _jenis == 'kendaraan' ? (_status ?? 'dipinjam') : null,
+      'tanggal_kembali': _jenis == 'kendaraan' &&
+              _status == 'tersedia' &&
+              _tanggalKembali != null
+          ? toApiDate(_tanggalKembali!)
+          : null,
       'keterangan': _jenis == 'kendaraan' &&
               _placeOption == _meta.opsiLainnya
           ? _keteranganController.text.trim()
@@ -334,6 +367,7 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isAdmin = AppScope.of(context).session.user?.isAdmin ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -419,7 +453,10 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
                         hint: 'Tujuan pemakaian kendaraan',
                         icon: Icons.flag_outlined,
                       ),
-                      _statusField(theme),
+                      if (isAdmin) ...<Widget>[
+                        _statusField(theme),
+                        if (_status == 'tersedia') _tanggalKembaliField(theme),
+                      ],
                     ],
                     const SizedBox(height: 14),
                     _textField(
@@ -450,6 +487,37 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              if (!isAdmin)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.amber50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.amber200),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const Icon(
+                        Icons.hourglass_top_rounded,
+                        size: 18,
+                        color: AppColors.amber600,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Akun bidang hanya mengajukan peminjaman. '
+                          'Administrator akan menyetujui atau menolak '
+                          'permintaan ini.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.amber600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               _availabilityCard(theme),
             ],
           ),
@@ -652,7 +720,41 @@ class _AgendaFormScreenState extends State<AgendaFormScreen> {
               ),
             )
             .toList(),
-        onChanged: (selected) => setState(() => _status = selected),
+        onChanged: (selected) {
+          setState(() {
+            _status = selected;
+
+            // Tanggal kembali otomatis disiapkan saat kendaraan tersedia.
+            if (_status == 'tersedia' && _tanggalKembali == null) {
+              _tanggalKembali = DateTime.now();
+            }
+          });
+        },
+      ),
+    );
+  }
+
+  Widget _tanggalKembaliField(ThemeData theme) {
+    final tanggal = _tanggalKembali;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        onTap: _pickTanggalKembali,
+        borderRadius: BorderRadius.circular(14),
+        child: InputDecorator(
+          decoration: const InputDecoration(
+            labelText: 'Tanggal kembali',
+            prefixIcon: Icon(Icons.assignment_return_outlined, size: 19),
+            suffixIcon: Icon(Icons.expand_more_rounded, size: 20),
+          ),
+          child: Text(
+            tanggal == null ? 'Pilih tanggal kembali' : formatTanggal(tanggal),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: tanggal == null ? theme.hintColor : null,
+            ),
+          ),
+        ),
       ),
     );
   }

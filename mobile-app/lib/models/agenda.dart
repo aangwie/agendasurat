@@ -21,6 +21,16 @@ class Agenda {
     this.jamSelesai,
     this.status,
     this.statusLabel,
+    this.tanggalKembali,
+    this.tanggalKembaliLabel,
+    this.approvalStatus,
+    this.approvalLabel,
+    this.requesterName,
+    this.reviewNote,
+    this.canEdit = false,
+    this.canDelete = false,
+    this.canApprove = false,
+    this.canMarkReturned = false,
     this.tujuan,
     this.keterangan,
     this.jumlahPeserta,
@@ -41,6 +51,16 @@ class Agenda {
       jenisLabel: asStringOr(json['jenis_label'], '—'),
       status: asString(json['status']),
       statusLabel: asString(json['status_label']),
+      tanggalKembali: parseTanggal(asString(json['tanggal_kembali'])),
+      tanggalKembaliLabel: asString(json['tanggal_kembali_label']),
+      approvalStatus: asString(json['approval_status']),
+      approvalLabel: asString(json['approval_label']),
+      requesterName: asString(json['requester_name']),
+      reviewNote: asString(json['review_note']),
+      canEdit: asBool(json['can_edit']),
+      canDelete: asBool(json['can_delete']),
+      canApprove: asBool(json['can_approve']),
+      canMarkReturned: asBool(json['can_mark_returned']),
       tujuan: asString(json['tujuan']),
       keterangan: asString(json['keterangan']),
       personInCharge: asStringOr(json['person_in_charge'], '—'),
@@ -63,6 +83,16 @@ class Agenda {
   final String jenisLabel;
   final String? status;
   final String? statusLabel;
+  final DateTime? tanggalKembali;
+  final String? tanggalKembaliLabel;
+  final String? approvalStatus;
+  final String? approvalLabel;
+  final String? requesterName;
+  final String? reviewNote;
+  final bool canEdit;
+  final bool canDelete;
+  final bool canApprove;
+  final bool canMarkReturned;
   final String? tujuan;
   final String? keterangan;
   final String personInCharge;
@@ -75,6 +105,14 @@ class Agenda {
   bool get isRuangan => jenisPinjaman == 'ruangan';
 
   bool get isDipinjam => status == 'dipinjam';
+
+  bool get isTersedia => status == 'tersedia';
+
+  bool get isPending => approvalStatus == 'pending';
+
+  bool get isApproved => approvalStatus == 'approved';
+
+  bool get isRejected => approvalStatus == 'rejected';
 }
 
 /// Satu halaman daftar agenda.

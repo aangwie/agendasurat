@@ -141,4 +141,107 @@ class ApiAgendaTest extends TestCase
             ->assertJsonPath('bookings.0.place', 'Dewi Sartika')
             ->assertJsonPath('bookings.0.jam_mulai', '13:00');
     }
+
+    public function test_a_non_admin_creation_is_pending_and_admin_can_approve_it(): void
+    {
+        $owner = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+
+        $response = $this->withToken($this->tokenFor($owner))
+            ->postJson('/api/v1/agenda', $this->payload([
+                'jenis_pinjaman' => 'kendaraan',
+                'place' => 'Pickup',
+                'jam_mulai' => null,
+                'jam_selesai' => null,
+                'tujuan' => 'Kecamatan Sukamaju',
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('data.approval_status', Agenda::APPROVAL_PENDING)
+            ->assertJsonPath('data.can_approve', false);
+
+        $id = $response->json('data.id');
+
+        $this->assertDatabaseHas('agendas', [
+            'id' => $id,
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $owner->id,
+            'status' => null,
+        ]);
+
+        $this->withToken($this->tokenFor($admin))
+            ->postJson("/api/v1/agenda/{$id}/setujui")
+            ->assertOk()
+            ->assertJsonPath('data.approval_status', Agenda::APPROVAL_APPROVED)
+            ->assertJsonPath('data.status', Agenda::STATUS_DIPINJAM);
+
+        $this->assertDatabaseHas('agendas', [
+            'id' => $id,
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'status' => Agenda::STATUS_DIPINJAM,
+            'reviewed_by' => $admin->id,
+        ]);
+    }
+
+    public function test_a_non_admin_cannot_approve_a_request_over_the_api(): void
+    {
+        $owner = User::factory()->create();
+
+        $agenda = Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $owner->id,
+        ]);
+
+        $this->withToken($this->tokenFor($owner))
+            ->postJson("/api/v1/agenda/{$agenda->id}/setujui")
+            ->assertForbidden();
+
+        $this->assertSame(Agenda::APPROVAL_PENDING, $agenda->fresh()->approval_status);
+    }
+
+    public function test_an_admin_can_mark_a_vehicle_returned_over_the_api(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'status' => Agenda::STATUS_DIPINJAM,
+        ]);
+
+        $tanggalKembali = now()->toDateString();
+
+        $this->withToken($this->tokenFor($admin))
+            ->postJson("/api/v1/agenda/{$agenda->id}/kembali", [
+                'tanggal_kembali' => $tanggalKembali,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.status', Agenda::STATUS_TERSEDIA)
+            ->assertJsonPath('data.tanggal_kembali', $tanggalKembali);
+    }
+
+    public function test_agenda_notifications_are_listed_and_cleared_after_seen(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $token = $this->tokenFor($admin);
+
+        Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => User::factory()->create()->id,
+        ]);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/agenda/notifications')
+            ->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('items.0.type', 'request');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/agenda/notifications/seen')
+            ->assertOk()
+            ->assertJsonPath('count', 0);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/agenda/notifications')
+            ->assertOk()
+            ->assertJsonPath('count', 0);
+    }
 }

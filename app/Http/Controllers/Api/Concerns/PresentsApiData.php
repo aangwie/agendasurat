@@ -200,8 +200,10 @@ trait PresentsApiData
      *
      * @return array<string, mixed>
      */
-    protected function agendaPayload(Agenda $agenda): array
+    protected function agendaPayload(Agenda $agenda, ?User $viewer = null): array
     {
+        $agenda->loadMissing(['requester', 'reviewer']);
+
         return [
             'id' => $agenda->id,
             'date' => $agenda->date?->format('Y-m-d'),
@@ -216,6 +218,20 @@ trait PresentsApiData
             'jenis_label' => $agenda->jenisPinjamanLabel(),
             'status' => $agenda->status,
             'status_label' => $agenda->status !== null ? $agenda->statusLabel() : null,
+            'tanggal_kembali' => $agenda->tanggal_kembali?->format('Y-m-d'),
+            'tanggal_kembali_label' => $agenda->tanggalKembaliLabel(),
+            'approval_status' => $agenda->approval_status,
+            'approval_label' => $agenda->approvalLabel(),
+            'requested_by' => $agenda->requested_by,
+            'requester_name' => $agenda->requester?->name,
+            'requester_bidang' => $agenda->requester?->bidangLabel(),
+            'reviewed_at_label' => $agenda->reviewed_at?->locale('id')->translatedFormat('j F Y, H:i'),
+            'reviewer_name' => $agenda->reviewer?->name,
+            'review_note' => $agenda->review_note,
+            'can_edit' => $viewer !== null && $agenda->canBeEditedBy($viewer),
+            'can_delete' => $viewer !== null && $agenda->canBeDeletedBy($viewer),
+            'can_approve' => $viewer !== null && $agenda->canBeApprovedBy($viewer),
+            'can_mark_returned' => $viewer !== null && $agenda->canBeReturnedBy($viewer),
             'tujuan' => $agenda->tujuan,
             'keterangan' => $agenda->keterangan,
             'person_in_charge' => $agenda->person_in_charge,
