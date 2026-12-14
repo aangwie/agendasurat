@@ -7,19 +7,19 @@
                 </div>
             </div>
 
-            <div class="px-5 pb-6 sm:px-6">
-                <div class="-mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                    <div class="flex items-end gap-4">
+            <div class="relative px-5 pb-6 sm:px-6">
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
                         <span
-                            class="grid size-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-rose-500 to-rose-700 text-2xl font-extrabold text-white shadow-lg shadow-rose-600/30 ring-4 ring-white">
+                            class="-mt-10 grid size-20 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-rose-500 to-rose-700 text-2xl font-extrabold text-white shadow-lg shadow-rose-600/30 ring-4 ring-white">
                             {{ $user->initials }}
                         </span>
 
                         <div class="min-w-0 pb-1">
-                            <h2 class="truncate text-xl font-extrabold tracking-tight text-zinc-900">
+                            <h2 class="text-xl font-extrabold tracking-tight break-words text-zinc-900">
                                 {{ $user->name }}
                             </h2>
-                            <p class="truncate text-sm text-zinc-500">{{ $user->email }}</p>
+                            <p class="text-sm break-all text-zinc-500">{{ $user->email }}</p>
                         </div>
                     </div>
 
@@ -39,9 +39,9 @@
                 </div>
 
                 <dl class="mt-5 divide-y divide-zinc-100">
-                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
-                        <dt class="text-sm text-zinc-500">Nama Bidang</dt>
-                        <dd class="text-sm font-semibold text-zinc-900">{{ $user->name }}</dd>
+                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                        <dt class="shrink-0 text-sm text-zinc-500">Nama Bidang</dt>
+                        <dd class="text-sm font-semibold break-words text-zinc-900 sm:text-right">{{ $user->name }}</dd>
                     </div>
                     <div class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
                         <dt class="text-sm text-zinc-500">Email</dt>
