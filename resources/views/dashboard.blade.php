@@ -198,14 +198,30 @@
 
                 <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     @foreach (config('android.builds', []) as $abi => $build)
+                        {{-- Warna tombol: hijau untuk Android 7, pink untuk Android 8+. --}}
+                        @php
+                            $tone = $abi === 'android7'
+                                ? [
+                                    'border' => 'border-emerald-200 hover:border-emerald-300',
+                                    'hover' => 'hover:bg-emerald-50/60',
+                                    'text' => 'text-emerald-700',
+                                    'icon' => 'text-emerald-600',
+                                ]
+                                : [
+                                    'border' => 'border-pink-200 hover:border-pink-300',
+                                    'hover' => 'hover:bg-pink-50/60',
+                                    'text' => 'text-pink-700',
+                                    'icon' => 'text-pink-600',
+                                ];
+                        @endphp
                         <a href="{{ route('android.download', ['abi' => $build['abi']]) }}"
-                            class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50/50"
+                            class="flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold transition {{ $tone['border'] }} {{ $tone['hover'] }} {{ $tone['text'] }}"
                             data-android-download="{{ $abi }}">
                             <span class="flex items-center gap-2">
-                                <x-icon name="device-phone-mobile" class="size-4 text-rose-600" />
+                                <x-icon name="device-phone-mobile" class="size-4 {{ $tone['icon'] }}" />
                                 {{ $build['label'] }}
                             </span>
-                            <span class="inline-flex items-center gap-1 text-xs font-semibold text-rose-600">
+                            <span class="inline-flex items-center gap-1 text-xs font-semibold {{ $tone['icon'] }}">
                                 Unduh
                                 <x-icon name="arrow-down-tray" class="size-3.5" />
                             </span>

@@ -37,6 +37,9 @@ class AndroidReleaseTest extends TestCase
             ->assertSee('Android 7', false)
             ->assertSee('Android 8', false)
             ->assertSee(route('android.download', ['abi' => 'armeabi-v7a']), false)
-            ->assertSee(route('android.download', ['abi' => 'arm64-v8a']), false);
+            ->assertSee(route('android.download', ['abi' => 'arm64-v8a']), false)
+            // Tombol Android 7 berwarna hijau dan Android 8+ berwarna pink.
+            ->assertSee('text-emerald-700', false)
+            ->assertSee('text-pink-700', false);
     }
 }
