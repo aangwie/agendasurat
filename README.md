@@ -790,8 +790,8 @@ Karena itu device ID diberi akhiran lingkungan secara otomatis:
 Setiap kali ada **perubahan apa pun pada `mobile-app/`** yang perlu dibagikan ke pengguna
 Android, aturan berikut **wajib** dijalankan:
 
-1. **Naikkan versi** — versi saat ini `1.0.7` (`versionCode 8`); build berikutnya menjadi
-   `1.0.8` (`versionCode 9`), dan seterusnya. Jangan pernah menimpa versi lama dengan isi
+1. **Naikkan versi** — versi saat ini `1.0.8` (`versionCode 9`); build berikutnya menjadi
+   `1.0.9` (`versionCode 10`), dan seterusnya. Jangan pernah menimpa versi lama dengan isi
    build baru.
 2. Perbarui versi di semua tempat sekaligus:
    - `mobile-app/pubspec.yaml` → `version: 1.0.8+9` (`nama+versionCode`);
@@ -846,7 +846,7 @@ langsung dari API server ini, dengan aksen warna yang sama (rose-600, zinc, navy
   versinya lebih lama.
 - Unduhan APK dari dashboard: `GET /unduh/android/{abi}` (`armeabi-v7a` untuk Android 7,
   `arm64-v8a` untuk Android 8+) — berkas diambil dari `mobile-app/releases/` sesuai
-  konfigurasi `config/android.php` (versi terbaru saat ini **1.0.7**).
+  konfigurasi `config/android.php` (versi terbaru saat ini **1.0.8**).
 
 ### Menyiapkan & menjalankan
 

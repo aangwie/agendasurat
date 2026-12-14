@@ -82,6 +82,51 @@ class IncomingLetterTile extends StatelessWidget {
               ),
             ],
           ),
+          if (letter.hasDispositions) ...<Widget>[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.forward_to_inbox_rounded,
+                      size: 14,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Disposisi:',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                ...letter.dispositions.map((disposition) {
+                  final color = switch (disposition.status) {
+                    'sent' => AppColors.emerald600,
+                    'failed' => AppColors.rose600,
+                    'skipped' => AppColors.amber600,
+                    _ => AppColors.zinc500,
+                  };
+
+                  return Tooltip(
+                    message:
+                        '${disposition.bidangName} — ${disposition.statusLabel} '
+                        '(${disposition.kodeBidang})',
+                    child: StatusBadge(
+                      label: disposition.displayLabel,
+                      color: color,
+                      icon: Icons.share_rounded,
+                      dense: true,
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ],
           const SizedBox(height: 6),
           Row(
             children: <Widget>[

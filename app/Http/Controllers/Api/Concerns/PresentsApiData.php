@@ -112,18 +112,23 @@ trait PresentsApiData
                 absolute: false,
             ),
             'can_manage' => $viewer?->canManageIncomingLetters() ?? false,
+            'disposition_targets' => $letter->latestDispositions()
+                ->map(fn ($disposition): array => $this->dispositionSummaryPayload($disposition))
+                ->values()
+                ->all(),
         ];
 
         if ($detailed) {
             $payload['dispositions'] = $letter->latestDispositions()
-                ->map(fn ($disposition): array => [
-                    'id' => $disposition->id,
-                    'kode_bidang' => $disposition->kode_bidang,
-                    'bidang_name' => $disposition->bidang_name,
-                    'status' => $disposition->status,
-                    'status_label' => $disposition->statusLabel(),
-                    'sent_at_label' => $disposition->sent_at?->locale('id')->translatedFormat('j M Y H:i'),
-                ])
+                ->map(fn ($disposition): array => array_merge(
+                    $this->dispositionSummaryPayload($disposition),
+                    [
+                        'id' => $disposition->id,
+                        'status' => $disposition->status,
+                        'status_label' => $disposition->statusLabel(),
+                        'sent_at_label' => $disposition->sent_at?->locale('id')->translatedFormat('j M Y H:i'),
+                    ],
+                ))
                 ->values()
                 ->all();
 
@@ -132,6 +137,28 @@ trait PresentsApiData
         }
 
         return $payload;
+    }
+
+    /**
+     * Ringkasan tujuan disposisi surat masuk (label alias bidang penerima).
+     *
+     * @return array<string, mixed>
+     */
+    protected function dispositionSummaryPayload(\App\Models\LetterDisposition $disposition): array
+    {
+        $user = $disposition->user;
+        $alias = trim((string) ($user?->alias ?? ''));
+
+        return [
+            'id' => $disposition->id,
+            'kode_bidang' => $disposition->kode_bidang,
+            'bidang_name' => $disposition->bidang_name,
+            'alias' => $alias !== '' ? $alias : null,
+            'label' => $user?->bidangLabel() ?: (string) $disposition->bidang_name,
+            'status' => $disposition->status,
+            'status_label' => $disposition->statusLabel(),
+            'sent_at_label' => $disposition->sent_at?->locale('id')->translatedFormat('j M Y H:i'),
+        ];
     }
 
     /**

@@ -597,11 +597,13 @@ class _IncomingLetterDetailScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          disposition.bidangName,
+                          disposition.displayLabel,
                           style: theme.textTheme.titleSmall,
                         ),
                         Text(
                           <String>[
+                            if (disposition.displayLabel != disposition.bidangName)
+                              disposition.bidangName,
                             disposition.kodeBidang,
                             if (disposition.sentAtLabel != null)
                               disposition.sentAtLabel!,

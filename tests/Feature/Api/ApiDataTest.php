@@ -89,6 +89,36 @@ class ApiDataTest extends TestCase
             ->assertJsonPath('data.0.sifat_labels.0', 'Segera/Penting');
     }
 
+    public function test_incoming_letter_list_includes_disposition_target_alias(): void
+    {
+        $viewer = User::factory()->admin()->create();
+        $bidang = User::factory()->create([
+            'name' => 'Bidang Pembinaan Sekolah Dasar (SD)',
+            'alias' => 'SD',
+            'kode_bidang' => '408.37.03',
+        ]);
+
+        $letter = IncomingLetter::factory()->create([
+            'received_date' => now()->toDateString(),
+            'letter_date' => now()->toDateString(),
+        ]);
+
+        $letter->dispositions()->create([
+            'kode_bidang' => '408.37.03',
+            'bidang_name' => $bidang->name,
+            'user_id' => $bidang->id,
+            'status' => 'sent',
+            'sent_at' => now(),
+        ]);
+
+        $this->withToken($this->tokenFor($viewer))
+            ->getJson('/api/v1/surat-masuk?tahun='.now()->year)
+            ->assertOk()
+            ->assertJsonPath('data.0.disposition_targets.0.alias', 'SD')
+            ->assertJsonPath('data.0.disposition_targets.0.label', 'SD')
+            ->assertJsonPath('data.0.disposition_targets.0.kode_bidang', '408.37.03');
+    }
+
     public function test_incoming_letter_detail_includes_dispositions(): void
     {
         $user = User::factory()->admin()->create();

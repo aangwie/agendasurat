@@ -49,6 +49,8 @@ class Disposition {
     required this.bidangName,
     required this.status,
     required this.statusLabel,
+    this.alias,
+    this.label,
     this.sentAtLabel,
   });
 
@@ -57,6 +59,8 @@ class Disposition {
       id: asIntOr(json['id'], 0),
       kodeBidang: asStringOr(json['kode_bidang'], '—'),
       bidangName: asStringOr(json['bidang_name'], '—'),
+      alias: asString(json['alias']),
+      label: asString(json['label']),
       status: asStringOr(json['status'], ''),
       statusLabel: asStringOr(json['status_label'], '—'),
       sentAtLabel: asString(json['sent_at_label']),
@@ -66,9 +70,25 @@ class Disposition {
   final int id;
   final String kodeBidang;
   final String bidangName;
+  final String? alias;
+  final String? label;
   final String status;
   final String statusLabel;
   final String? sentAtLabel;
+
+  /// Label pendek yang ditampilkan: alias bidang (mis. SD, SMP, PAUD, PTK),
+  /// atau nama bidang lengkap bila alias belum diisi.
+  String get displayLabel {
+    final short = (alias ?? '').trim();
+    if (short.isNotEmpty) {
+      return short;
+    }
+    final full = (label ?? '').trim();
+    if (full.isNotEmpty) {
+      return full;
+    }
+    return bidangName;
+  }
 }
 
 /// Surat masuk.
@@ -113,9 +133,13 @@ class IncomingLetter {
       attachment: AttachmentInfo.fromJson(asMap(json['attachment'])),
       printUrl: asString(json['print_url']),
       canManage: asBool(json['can_manage']),
-      dispositions: asMapList(json['dispositions'])
-          .map(Disposition.fromJson)
-          .toList(),
+      dispositions: asMapList(json['disposition_targets']).isNotEmpty
+          ? asMapList(json['disposition_targets'])
+              .map(Disposition.fromJson)
+              .toList()
+          : asMapList(json['dispositions'])
+              .map(Disposition.fromJson)
+              .toList(),
       createdAtLabel: asString(json['created_at_label']),
       updatedAtLabel: asString(json['updated_at_label']),
     );

@@ -15,7 +15,7 @@ layar untuk menyegarkan.
 | Menu | Kemampuan |
 | --- | --- |
 | Beranda | Sapaan, tanggal, 4 kartu statistik, aksi cepat, 5 surat masuk terbaru, agenda & jadwal mendatang |
-| Surat Masuk | Daftar + pencarian + filter tahun, rincian, **disposisi (kirim/batalkan)**, **unggah/hapus lampiran**, **cetak lembar disposisi**, serta **catat/ubah/hapus** bila akun berhak. Nomor agenda baru terisi otomatis dari nomor terakhir tahun berjalan + 1 |
+| Surat Masuk | Daftar + pencarian + filter tahun, rincian, **disposisi (kirim/batalkan)**, **unggah/hapus lampiran**, **cetak lembar disposisi**, serta **catat/ubah/hapus** bila akun berhak. Nomor agenda baru terisi otomatis dari nomor terakhir tahun berjalan + 1. Kartu daftar menampilkan badge **tujuan disposisi memakai alias bidang** (mis. SD, SMP, PAUD, PTK) beserta status kirimnya |
 | Surat Keluar | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | Surat Tugas | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | SK Kadis | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
@@ -137,9 +137,9 @@ Skrip tersebut membangun tiga APK sekaligus dan menyalinnya ke folder `releases/
 
 | Berkas | Arsitektur | Peruntukan |
 | --- | --- | --- |
-| `agenda-surat-1.0.7-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
-| `agenda-surat-1.0.7-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
-| `agenda-surat-1.0.7-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
+| `agenda-surat-1.0.8-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
+| `agenda-surat-1.0.8-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
+| `agenda-surat-1.0.8-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
 
 Perintah manual yang setara:
 
@@ -234,8 +234,8 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
 Setiap kali ada perubahan di sisi Android (`mobile-app/`) yang menghasilkan build baru,
 **wajib** menerapkan aturan ini:
 
-1. **Naikkan versi** — contoh: versi saat ini `1.0.7` (`versionCode 8`) → build berikutnya
-   `1.0.8` (`versionCode 9`). Jangan menimpa APK versi lama dengan build baru.
+1. **Naikkan versi** — contoh: versi saat ini `1.0.8` (`versionCode 9`) → build berikutnya
+   `1.0.9` (`versionCode 10`). Jangan menimpa APK versi lama dengan build baru.
 2. Perbarui versi secara sinkron di:
    - `pubspec.yaml` (`version: 1.0.8+9`);
    - `lib/core/config/app_config.dart` (`appVersion` dan `appVersionCode`);

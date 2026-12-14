@@ -16,12 +16,12 @@ return [
     |
     */
 
-    'version' => '1.0.7',
+    'version' => '1.0.8',
 
-    'version_code' => 8,
+    'version_code' => 9,
 
     // Versi minimum yang masih diizinkan. Versi lebih rendah akan dipaksa update.
-    'min_version_code' => 8,
+    'min_version_code' => 9,
 
     'apk_directory' => base_path('mobile-app/releases'),
 
@@ -29,12 +29,12 @@ return [
         'android7' => [
             'label' => 'Android 7 (ARMv7 32-bit)',
             'abi' => 'armeabi-v7a',
-            'file' => 'agenda-surat-1.0.7-armeabi-v7a.apk',
+            'file' => 'agenda-surat-1.0.8-armeabi-v7a.apk',
         ],
         'android8' => [
             'label' => 'Android 8+ (ARM64 64-bit)',
             'abi' => 'arm64-v8a',
-            'file' => 'agenda-surat-1.0.7-arm64-v8a.apk',
+            'file' => 'agenda-surat-1.0.8-arm64-v8a.apk',
         ],
     ],
 

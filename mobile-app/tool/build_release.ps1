@@ -4,7 +4,7 @@
 # Parameter opsional:
 #   -Version 1.0.6 -BaseUrl https://agendasurat.mufind.net
 param(
-    [string]$Version = '1.0.7',
+    [string]$Version = '1.0.8',
     [string]$BaseUrl = 'https://agendasurat.mufind.net'
 )
 
