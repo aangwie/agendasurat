@@ -262,16 +262,12 @@ class Agenda extends Model
     }
 
     /**
-     * Administrator boleh menghapus seluruh agenda; akun bidang hanya boleh
-     * menghapus permintaannya sendiri yang masih menunggu persetujuan.
+     * Hanya administrator yang boleh menghapus agenda. Akun bidang tidak
+     * diizinkan menghapus agenda apa pun, termasuk pengajuannya sendiri.
      */
     public function canBeDeletedBy(User $user): bool
     {
-        if ($user->isAdmin()) {
-            return true;
-        }
-
-        return $this->isOwnedBy($user) && $this->isPending();
+        return $user->isAdmin();
     }
 
     /**

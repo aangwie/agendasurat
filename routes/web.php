@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AndroidReleaseController;
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DashboardController;
@@ -46,6 +47,12 @@ Route::get('surat-masuk/{incomingLetter}/lampiran-umum', [IncomingLetterControll
 Route::get('surat-masuk/{incomingLetter}/cetak-umum', [IncomingLetterController::class, 'publicPrint'])
     ->middleware('signed:relative')
     ->name('surat-masuk.cetak.umum');
+
+// Unduhan APK Android terbaru (Android 7 ARMv7 & Android 8+ ARM64).
+// Dapat dibuka tanpa login agar layar paksa update di aplikasi tetap berfungsi.
+Route::get('unduh/android/{abi}', [AndroidReleaseController::class, 'download'])
+    ->whereIn('abi', ['armeabi-v7a', 'arm64-v8a'])
+    ->name('android.download');
 
 // Logout otomatis karena tidak ada aktivitas (lihat config/session.php).
 // Berada di luar middleware `auth` agar tetap berfungsi ketika sesi sudah

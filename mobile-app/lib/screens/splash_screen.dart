@@ -5,7 +5,9 @@ import '../core/widgets/app_logo.dart';
 
 /// Layar pembuka saat sesi tersimpan sedang dipulihkan.
 class SplashScreen extends StatelessWidget {
-  const SplashScreen({super.key});
+  const SplashScreen({super.key, this.message = 'Menyiapkan sesi...'});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +30,7 @@ class SplashScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Menyiapkan sesi…',
+                message,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: Colors.white.withOpacity(0.7),
                 ),

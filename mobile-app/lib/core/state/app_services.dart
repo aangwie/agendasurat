@@ -13,6 +13,7 @@ import '../../repositories/letter_repository.dart';
 import '../../repositories/pegawai_repository.dart';
 import '../../repositories/profile_repository.dart';
 import '../../repositories/user_repository.dart';
+import 'app_version_controller.dart';
 import 'session_controller.dart';
 
 /// Kumpulan layanan (repository) yang dipakai seluruh layar.
@@ -22,6 +23,7 @@ class AppServices {
     required this.session,
     required this.auth,
     required this.notifications,
+    required this.version,
   }) {
     dashboard = DashboardRepository(apiClient);
     meta = MetaRepository(apiClient);
@@ -48,6 +50,7 @@ class AppServices {
   final SessionController session;
   final AuthRepository auth;
   final NotificationService notifications;
+  final AppVersionController version;
 
   late final DashboardRepository dashboard;
   late final MetaRepository meta;

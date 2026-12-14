@@ -63,17 +63,18 @@ class ApiAgendaTest extends TestCase
             ->assertJsonPath('filters.upcoming', 1);
     }
 
-    public function test_an_agenda_can_be_created_and_deleted(): void
+    public function test_an_agenda_can_be_created_and_deleted_by_admin(): void
     {
-        $user = User::factory()->create();
-        $token = $this->tokenFor($user);
+        $admin = User::factory()->admin()->create();
+        $token = $this->tokenFor($admin);
 
         $response = $this->withToken($token)
             ->postJson('/api/v1/agenda', $this->payload());
 
         $response->assertCreated()
             ->assertJsonPath('data.place', 'Ki Hajar Dewantara')
-            ->assertJsonPath('data.jam_mulai', '08:00');
+            ->assertJsonPath('data.jam_mulai', '08:00')
+            ->assertJsonPath('data.can_delete', true);
 
         $id = $response->json('data.id');
         $this->assertDatabaseHas('agendas', ['id' => $id, 'place' => 'Ki Hajar Dewantara']);
@@ -83,6 +84,25 @@ class ApiAgendaTest extends TestCase
             ->assertOk();
 
         $this->assertDatabaseCount('agendas', 0);
+    }
+
+    public function test_a_non_admin_cannot_delete_an_agenda_over_the_api(): void
+    {
+        $owner = User::factory()->create();
+
+        $response = $this->withToken($this->tokenFor($owner))
+            ->postJson('/api/v1/agenda', $this->payload());
+
+        $response->assertCreated()
+            ->assertJsonPath('data.can_delete', false);
+
+        $id = $response->json('data.id');
+
+        $this->withToken($this->tokenFor($owner))
+            ->deleteJson("/api/v1/agenda/{$id}")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('agendas', ['id' => $id]);
     }
 
     public function test_overlapping_room_booking_is_rejected(): void

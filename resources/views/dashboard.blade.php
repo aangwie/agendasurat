@@ -181,6 +181,41 @@
         </div>
 
         <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            {{-- Aplikasi Android --}}
+            <section class="card p-5 sm:p-6 xl:col-span-2">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-zinc-900">Aplikasi Android</h3>
+                        <p class="mt-1 text-xs text-zinc-500">
+                            Unduh APK versi terbaru (v{{ config('android.version') }}).
+                            Aplikasi versi lama akan dipaksa memperbarui saat dibuka.
+                        </p>
+                    </div>
+                    <span class="badge bg-rose-50 text-rose-600 ring-1 ring-rose-100">
+                        v{{ config('android.version') }}
+                    </span>
+                </div>
+
+                <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    @foreach (config('android.builds', []) as $abi => $build)
+                        <a href="{{ route('android.download', ['abi' => $build['abi']]) }}"
+                            class="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-700 transition hover:border-rose-300 hover:bg-rose-50/50"
+                            data-android-download="{{ $abi }}">
+                            <span class="flex items-center gap-2">
+                                <x-icon name="device-phone-mobile" class="size-4 text-rose-600" />
+                                {{ $build['label'] }}
+                            </span>
+                            <span class="inline-flex items-center gap-1 text-xs font-semibold text-rose-600">
+                                Unduh
+                                <x-icon name="arrow-down-tray" class="size-3.5" />
+                            </span>
+                        </a>
+                    @endforeach
+                </div>
+            </section>
+        </div>
+
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
             {{-- Surat terbaru --}}
             <section class="card overflow-hidden xl:col-span-2">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 p-5 sm:p-6">

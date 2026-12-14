@@ -139,6 +139,15 @@ class AgendaScreenState extends State<AgendaScreen> {
   }
 
   Future<void> _confirmDelete(Agenda agenda) async {
+    if (!(AppScope.of(context).session.user?.isAdmin ?? false)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Hanya administrator yang dapat menghapus agenda.'),
+        ),
+      );
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -422,6 +431,9 @@ class AgendaScreenState extends State<AgendaScreen> {
       );
     }
 
+    final isAdmin =
+        AppScope.of(context).session.user?.isAdmin ?? false;
+
     return RefreshIndicator(
       onRefresh: () => _load(reset: true),
       child: ListView.separated(
@@ -450,7 +462,8 @@ class AgendaScreenState extends State<AgendaScreen> {
                 agenda.canMarkReturned ? () => _markReturned(agenda) : null,
             onCancelReturn:
                 agenda.canCancelReturn ? () => _cancelReturn(agenda) : null,
-            onDelete: agenda.canDelete ? () => _confirmDelete(agenda) : null,
+            onDelete:
+                isAdmin && agenda.canDelete ? () => _confirmDelete(agenda) : null,
           );
         },
       ),

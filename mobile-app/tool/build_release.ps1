@@ -4,7 +4,7 @@
 # Parameter opsional:
 #   -Version 1.0.6 -BaseUrl https://agendasurat.mufind.net
 param(
-    [string]$Version = '1.0.6',
+    [string]$Version = '1.0.7',
     [string]$BaseUrl = 'https://agendasurat.mufind.net'
 )
 
@@ -15,7 +15,14 @@ Set-Location $projectRoot
 Write-Host "Membangun APK Agenda Surat $Version untuk $BaseUrl ..." -ForegroundColor Cyan
 
 flutter pub get
+if ($LASTEXITCODE -ne 0) {
+    throw "flutter pub get gagal (kode $LASTEXITCODE)."
+}
+
 flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=$BaseUrl
+if ($LASTEXITCODE -ne 0) {
+    throw "Build APK gagal (kode $LASTEXITCODE). APK lama tidak disalin ke folder releases/."
+}
 
 $outputDir = Join-Path $projectRoot 'build\app\outputs\flutter-apk'
 $releaseDir = Join-Path $projectRoot 'releases'

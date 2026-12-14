@@ -699,7 +699,7 @@ class AgendaTest extends TestCase
         $this->assertDatabaseHas('agendas', ['id' => $agenda->id]);
     }
 
-    public function test_a_non_admin_can_edit_and_delete_their_own_pending_request(): void
+    public function test_a_non_admin_can_edit_but_cannot_delete_their_own_pending_request(): void
     {
         $user = User::factory()->create();
 
@@ -724,9 +724,9 @@ class AgendaTest extends TestCase
 
         $this->actingAs($user)
             ->delete("/agenda/{$agenda->id}")
-            ->assertRedirect(route('agenda.index'));
+            ->assertForbidden();
 
-        $this->assertDatabaseMissing('agendas', ['id' => $agenda->id]);
+        $this->assertDatabaseHas('agendas', ['id' => $agenda->id]);
     }
 
     public function test_a_returned_vehicle_requires_a_return_date(): void

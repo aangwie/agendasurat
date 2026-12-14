@@ -19,7 +19,7 @@ layar untuk menyegarkan.
 | Surat Keluar | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | Surat Tugas | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | SK Kadis | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
-| Agenda | Daftar + pencarian, **tambah/ubah/hapus**, cek pemakaian ruangan/kendaraan pada tanggal tertentu, **pengajuan peminjaman** (akun bidang) + **setujui/tolak** (admin), **tandai kendaraan kembali** beserta tanggal kembali, **batalkan konfirmasi kembali** bila salah tandai, dan balon notifikasi tab untuk semua peran |
+| Agenda | Daftar + pencarian, **tambah/ubah**, **hapus khusus administrator** (akun bidang tidak dapat menghapus agenda apa pun, termasuk pengajuannya sendiri), cek pemakaian ruangan/kendaraan pada tanggal tertentu, **pengajuan peminjaman** (akun bidang) + **setujui/tolak** (admin), **tandai kendaraan kembali** beserta tanggal kembali, **batalkan konfirmasi kembali** bila salah tandai, dan balon notifikasi tab untuk semua peran |
 | Jadwal Kegiatan | Daftar + pencarian + rincian peserta, **tambah/ubah/hapus** beserta rencana notifikasi WhatsApp |
 | Klasifikasi | Telusuri kode arsip Permendagri 83/2022 (Pemda & Kemendagri) |
 | Kode Wilayah | Telusuri hierarki Kode Wilayah Kearsipan (Perbup Pacitan 87/2016) |
@@ -27,6 +27,20 @@ layar untuk menyegarkan.
 | Menu admin | **Pegawai**, **Pengguna**, dan **Profil Instansi** (termasuk unggah logo) |
 
 Semua daftar mendukung **tarik-untuk-menyegarkan** dan **muat bertahap** (infinite scroll).
+
+### Pemeriksaan versi saat aplikasi dibuka (wajib)
+
+Setiap kali aplikasi dibuka, aplikasi **lebih dulu** memanggil `GET /api/v1/app-version`
+sebelum menampilkan halaman masuk/beranda:
+
+- Bila `AppConfig.appVersionCode` **lebih kecil** dari `min_version_code` server, seluruh
+  fitur dikunci (tidak ada tindakan yang dapat dilakukan) dan aplikasi menampilkan layar
+  **Pembaruan Diperlukan** dengan tautan unduh APK **Android 7 (ARMv7 32-bit)** dan
+  **Android 8+ (ARM64 64-bit)**.
+- Bila pemeriksaan versi gagal (mis. jaringan), aplikasi menampilkan layar coba lagi dan
+  tidak mengizinkan tindakan sampai pemeriksaan berhasil.
+- Setelah pengguna memasang APK versi terbaru, pemeriksaan akan lolos dan aplikasi dapat
+  digunakan kembali.
 
 > **Catatan paritas dengan web:** seluruh modul operasional (dashboard, surat masuk,
 > surat keluar, surat tugas, SK Kadis, agenda, jadwal kegiatan, klasifikasi, kode
@@ -123,9 +137,9 @@ Skrip tersebut membangun tiga APK sekaligus dan menyalinnya ke folder `releases/
 
 | Berkas | Arsitektur | Peruntukan |
 | --- | --- | --- |
-| `agenda-surat-1.0.6-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
-| `agenda-surat-1.0.6-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
-| `agenda-surat-1.0.6-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
+| `agenda-surat-1.0.7-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
+| `agenda-surat-1.0.7-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
+| `agenda-surat-1.0.7-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
 
 Perintah manual yang setara:
 
@@ -170,6 +184,7 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
 | Metode | Endpoint | Keterangan |
 | --- | --- | --- |
 | POST | `/auth/login` | Terbitkan token (email, password, device_name) |
+| GET | `/app-version` | Versi terbaru, `min_version_code`, dan tautan unduhan APK (publik, tanpa token) |
 | GET | `/auth/me` | Profil akun + instansi |
 | POST | `/auth/logout` | Hapus token aktif |
 | GET | `/dashboard` | Statistik, surat terbaru, agenda & jadwal mendatang |
@@ -211,8 +226,32 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
   profil instansi** hanya dapat diubah oleh akun yang berhak; administrator dapat mengelola
   seluruh data, sedangkan pengguna biasa dibatasi pada surat miliknya sendiri.
 - Lampiran surat dibuka di browser ponsel melalui tautan bertanda tangan berumur pendek.
+- **Hapus agenda hanya untuk administrator**: akun bidang tidak dapat menghapus agenda apa
+  pun, baik di Android maupun API Laravel (`403`). Tombol hapus hanya tampil untuk admin.
 
-## 6. Pemecahan masalah
+## 6. Aturan wajib rilis Android (versi & build APK)
+
+Setiap kali ada perubahan di sisi Android (`mobile-app/`) yang menghasilkan build baru,
+**wajib** menerapkan aturan ini:
+
+1. **Naikkan versi** — contoh: versi saat ini `1.0.7` (`versionCode 8`) → build berikutnya
+   `1.0.8` (`versionCode 9`). Jangan menimpa APK versi lama dengan build baru.
+2. Perbarui versi secara sinkron di:
+   - `pubspec.yaml` (`version: 1.0.8+9`);
+   - `lib/core/config/app_config.dart` (`appVersion` dan `appVersionCode`);
+   - `../config/android.php` di proyek Laravel (`version`, `version_code`,
+     `min_version_code`, serta nama berkas di `builds`);
+   - `tool/build_release.ps1` (nilai bawaan `-Version`).
+3. Jalankan `powershell -ExecutionPolicy Bypass -File tool/build_release.ps1` dan pastikan
+   APK versi baru tersalin ke `releases/`.
+4. Pertahankan pemeriksaan versi di `main.dart`/`app.dart`: aplikasi harus memanggil
+   `/api/v1/app-version` saat dibuka dan mengunci semua fitur di layar paksa update bila
+   versi terpasang lebih lama dari `min_version_code`.
+5. Dashboard web Laravel menampilkan tautan unduhan APK terbaru untuk **Android 7**
+   (`armeabi-v7a`) dan **Android 8+** (`arm64-v8a`). Commit perubahan kode, konfigurasi,
+   dan APK baru ke repository.
+
+## 7. Pemecahan masalah
 
 | Gejala | Penyebab & solusi |
 | --- | --- |

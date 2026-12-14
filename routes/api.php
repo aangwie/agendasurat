@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AndroidReleaseController;
 use App\Http\Controllers\Api\AgendaController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClassificationController;
@@ -33,6 +34,11 @@ Route::prefix('v1')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1')
         ->name('api.auth.login');
+
+    // Pemeriksaan versi aplikasi Android (publik, tanpa token) agar aplikasi
+    // dapat memaksa pembaruan sebelum pengguna melakukan tindakan apa pun.
+    Route::get('app-version', [AndroidReleaseController::class, 'version'])
+        ->name('api.app-version');
 
     // Lampiran & lembar disposisi dibuka dari browser ponsel, jadi memakai
     // tautan bertanda tangan berumur pendek (tanpa header Authorization).

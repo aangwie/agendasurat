@@ -22,7 +22,7 @@ Aplikasi tata usaha digital untuk mencatat surat masuk, surat keluar, dan agenda
   Nilai Surat Masuk memakai data nyata; Surat Keluar & Surat Tugas masih 0 sampai modulnya tersedia.
 - **Surat Masuk**: input tanggal surat, nomor surat, asal surat, perihal, sifat surat (checkbox Segera/Penting, Terbuka, Rahasia), tanggal diterima, dan nomor agenda (digit angka dengan saran otomatis nomor terbesar + 1); datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon **cetak**, **edit**, dan **hapus** (konfirmasi memakai SweetAlert2).
 - **Surat Keluar**: penomoran berjenjang **Tahun → Bulan → Kode → Subkode** (kombinasi unik per tahun) dengan input **Nomor Surat Keluar**, **Perihal**, dan **Tanggal Surat**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon edit & hapus (konfirmasi SweetAlert2) hanya untuk pembuat surat dan administrator.
-- **Agenda**: input **Tanggal, Jenis Pinjaman, Tempat, Jam Mulai/Selesai (ruangan), Penanggung Jawab, Kegiatan, dan Jumlah Peserta**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon **edit** & **hapus** (konfirmasi SweetAlert2). Tempat menyesuaikan **Jenis Pinjaman**:
+- **Agenda**: input **Tanggal, Jenis Pinjaman, Tempat, Jam Mulai/Selesai (ruangan), Penanggung Jawab, Kegiatan, dan Jumlah Peserta**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination; aksi ikon **edit** & **hapus** (konfirmasi SweetAlert2) — **hapus hanya untuk administrator**. Tempat menyesuaikan **Jenis Pinjaman**:
   - **Ruangan** → dropdown **Ki Hajar Dewantara / Dewi Sartika / Kartini / Lainnya** (pilih *Lainnya* untuk menulis nama ruangan sendiri) + **Jam Mulai & Jam Selesai**;
   - **Kendaraan** → dropdown **Kijang Inova / Kijang LGX / Toyota Avanza / Pickup / Lainnya** + input **Tujuan** (wajib); pilih *Lainnya* untuk mengisi **Keterangan**;
   - **Lainnya** → input tempat bebas.
@@ -131,7 +131,9 @@ APP_TIMEZONE=Asia/Jakarta
 | `app/Models/AppSetting.php` | Penyimpanan pengaturan (token terenkripsi) |
 | `resources/views/pengaturan/index.blade.php` | UI pengaturan + terminal log |
 | `resources/js/pengaturan.js` | Aksi pengaturan, konfirmasi SweetAlert2, terminal |
-| `app/Http/Controllers/AgendaController.php` | CRUD agenda + datatable |
+| `app/Http/Controllers/AgendaController.php` | CRUD agenda + datatable (hapus hanya admin) |
+| `app/Http/Controllers/AndroidReleaseController.php` | Info versi Android (`/api/v1/app-version`) & unduhan APK |
+| `config/android.php` | Versi terbaru Android, `version_code`, dan daftar APK Android 7/8 |
 | `app/Http/Controllers/PegawaiController.php` | CRUD data pegawai (bidang dari akun pengguna) + datatable |
 | `app/Http/Requests/PegawaiRequest.php` | Validasi pegawai (NIP unik, bidang wajib dari users) |
 | `app/Models/Pegawai.php` | Model pegawai + relasi bidang + pencarian |
@@ -571,10 +573,15 @@ yang menyetujui atau menolaknya.
 
 | Tahap | Perilaku |
 | --- | --- |
-| Pengajuan | Agenda tersimpan dengan `approval_status = pending`, `requested_by` = pemohon, dan `status` kendaraan masih kosong. Pemohon dapat mengubah/menghapus pengajuannya sendiri selama masih **menunggu**. |
+| Pengajuan | Agenda tersimpan dengan `approval_status = pending`, `requested_by` = pemohon, dan `status` kendaraan masih kosong. Pemohon dapat mengubah pengajuannya sendiri selama masih **menunggu**; **penghapusan hanya dapat dilakukan administrator**. |
 | Persetujuan | Tombol **Setujui** pada tabel mengubah `approval_status = approved`, mencatat `reviewed_by`/`reviewed_at`, dan menetapkan kendaraan menjadi **Dipinjam**. |
 | Penolakan | Tombol **Tolak** meminta alasan (`review_note`) dan menyimpan `approval_status = rejected`. Agenda yang ditolak tidak dihitung sebagai pemakaian. |
 | Setelah disetujui | Agenda hanya dapat diubah/dihapus administrator. |
+
+**Hak hapus agenda**: hanya **administrator** yang dapat menghapus agenda, baik di
+aplikasi web maupun Android/API. Akun bidang tidak dapat menghapus agenda apa pun
+(termasuk pengajuannya sendiri); tombol hapus disembunyikan dan permintaan hapus
+ditolak dengan `403`.
 
 Akun bidang hanya melihat agenda yang sudah disetujui ditambah pengajuannya sendiri.
 Setiap pengajuan baru mengirim notifikasi WhatsApp ke administrator; hasil persetujuan
@@ -778,6 +785,34 @@ Karena itu device ID diberi akhiran lingkungan secara otomatis:
 - Untuk verifikasi tampilan, gunakan instance model di memori atau request HTTP biasa
   (tanpa menulis ke database).
 
+### Aturan wajib perubahan sisi Android (versi & build APK)
+
+Setiap kali ada **perubahan apa pun pada `mobile-app/`** yang perlu dibagikan ke pengguna
+Android, aturan berikut **wajib** dijalankan:
+
+1. **Naikkan versi** — versi saat ini `1.0.7` (`versionCode 8`); build berikutnya menjadi
+   `1.0.8` (`versionCode 9`), dan seterusnya. Jangan pernah menimpa versi lama dengan isi
+   build baru.
+2. Perbarui versi di semua tempat sekaligus:
+   - `mobile-app/pubspec.yaml` → `version: 1.0.8+9` (`nama+versionCode`);
+   - `mobile-app/lib/core/config/app_config.dart` → `appVersion` dan `appVersionCode`;
+   - `config/android.php` → `version`, `version_code`, `min_version_code`, dan nama berkas
+     di `builds` (`android7` = `armeabi-v7a`, `android8` = `arm64-v8a`);
+   - `mobile-app/tool/build_release.ps1` → nilai bawaan parameter `-Version`.
+3. Bangun ulang APK dengan skrip dari folder `mobile-app`:
+   `powershell -ExecutionPolicy Bypass -File tool/build_release.ps1`
+   lalu pastikan ketiga APK baru tersalin ke `mobile-app/releases/`.
+4. **Android wajib memeriksa versi saat dibuka** — aplikasi memanggil
+   `GET /api/v1/app-version` sebelum menampilkan layar masuk/beranda. Bila
+   `appVersionCode` lebih kecil dari `min_version_code`, seluruh fitur dikunci dan pengguna
+   dipaksa mengunduh serta memasang APK terbaru melalui layar **Pembaruan Diperlukan**
+   (tautan unduhan tersedia untuk **Android 7 / ARMv7** dan **Android 8+ / ARM64**).
+5. Dashboard web menampilkan tautan unduhan APK terbaru untuk **Android 7** dan
+   **Android 8+** (route `android.download`, sumber berkas di `mobile-app/releases/`).
+   Jangan menurunkan `min_version_code` tanpa alasan; itu adalah pengaman agar versi lama
+   tidak dapat digunakan.
+6. Commit perubahan kode, `pubspec.yaml`, `config/android.php`, dan berkas APK baru di
+   `mobile-app/releases/` ke repository.
 
 ## Rencana modul berikutnya
 
@@ -805,6 +840,13 @@ langsung dari API server ini, dengan aksen warna yang sama (rose-600, zinc, navy
   profil instansi).
 - Lampiran surat: `GET /api/v1/surat-masuk/{id}/lampiran` memakai **signed URL** 60 menit,
   sehingga dapat dibuka di browser ponsel tanpa header Authorization.
+- Versi aplikasi: `GET /api/v1/app-version` (publik) mengembalikan versi terbaru,
+  `version_code`, `min_version_code`, dan tautan unduhan APK Android 7 & Android 8+.
+  Aplikasi memeriksanya **setiap kali dibuka** dan terkunci di layar paksa update bila
+  versinya lebih lama.
+- Unduhan APK dari dashboard: `GET /unduh/android/{abi}` (`armeabi-v7a` untuk Android 7,
+  `arm64-v8a` untuk Android 8+) — berkas diambil dari `mobile-app/releases/` sesuai
+  konfigurasi `config/android.php` (versi terbaru saat ini **1.0.7**).
 
 ### Menyiapkan & menjalankan
 
