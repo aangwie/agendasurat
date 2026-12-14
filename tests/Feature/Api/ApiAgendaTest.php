@@ -218,6 +218,41 @@ class ApiAgendaTest extends TestCase
             ->assertJsonPath('data.tanggal_kembali', $tanggalKembali);
     }
 
+    public function test_an_admin_can_cancel_a_vehicle_return_confirmation_over_the_api(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'status' => Agenda::STATUS_TERSEDIA,
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'tanggal_kembali' => now()->toDateString(),
+        ]);
+
+        $this->withToken($this->tokenFor($admin))
+            ->postJson("/api/v1/agenda/{$agenda->id}/batal-kembali")
+            ->assertOk()
+            ->assertJsonPath('data.status', Agenda::STATUS_DIPINJAM)
+            ->assertJsonPath('data.tanggal_kembali', null)
+            ->assertJsonPath('data.can_cancel_return', false);
+    }
+
+    public function test_a_non_admin_cannot_cancel_a_vehicle_return_over_the_api(): void
+    {
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'status' => Agenda::STATUS_TERSEDIA,
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'tanggal_kembali' => now()->toDateString(),
+        ]);
+
+        $this->withToken($this->tokenFor(User::factory()->create()))
+            ->postJson("/api/v1/agenda/{$agenda->id}/batal-kembali")
+            ->assertForbidden();
+
+        $this->assertSame(Agenda::STATUS_TERSEDIA, $agenda->fresh()->status);
+    }
+
     public function test_agenda_notifications_are_listed_and_cleared_after_seen(): void
     {
         $admin = User::factory()->admin()->create();
@@ -240,6 +275,44 @@ class ApiAgendaTest extends TestCase
             ->assertJsonPath('count', 0);
 
         $this->withToken($token)
+            ->getJson('/api/v1/agenda/notifications')
+            ->assertOk()
+            ->assertJsonPath('count', 0);
+    }
+
+    public function test_agenda_notifications_include_requests_and_reviews_for_all_roles(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $otherAdmin = User::factory()->admin()->create();
+        $owner = User::factory()->create();
+
+        Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $owner->id,
+        ]);
+
+        Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'requested_by' => $owner->id,
+            'reviewed_by' => $otherAdmin->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $this->withToken($this->tokenFor($admin))
+            ->getJson('/api/v1/agenda/notifications')
+            ->assertOk()
+            ->assertJsonPath('count', 2)
+            ->assertJsonFragment(['type' => 'request'])
+            ->assertJsonFragment(['type' => 'approved']);
+
+        $this->withToken($this->tokenFor($owner))
+            ->getJson('/api/v1/agenda/notifications')
+            ->assertOk()
+            ->assertJsonPath('count', 2)
+            ->assertJsonFragment(['type' => 'submitted'])
+            ->assertJsonFragment(['type' => 'approved']);
+
+        $this->withToken($this->tokenFor(User::factory()->create()))
             ->getJson('/api/v1/agenda/notifications')
             ->assertOk()
             ->assertJsonPath('count', 0);

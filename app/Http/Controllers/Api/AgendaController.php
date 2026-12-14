@@ -287,9 +287,31 @@ class AgendaController extends Controller
     }
 
     /**
+     * Batalkan konfirmasi kendaraan kembali (tersedia -> dipinjam) bila
+     * administrator salah menandai pengembalian (khusus administrator).
+     */
+    public function cancelReturn(Request $request, Agenda $agenda): JsonResponse
+    {
+        abort_unless($request->user()?->isAdmin() === true, 403);
+        abort_unless($agenda->canBeReturnCancelledBy($request->user()), 404);
+
+        $agenda->forceFill([
+            'status' => Agenda::STATUS_DIPINJAM,
+            'tanggal_kembali' => null,
+        ])->save();
+
+        return response()->json([
+            'message' => 'Konfirmasi pengembalian kendaraan '.$agenda->place
+                .' dibatalkan. Kendaraan kembali berstatus dipinjam.',
+            'data' => $this->agendaPayload($agenda->fresh(['requester', 'reviewer']), $request->user()),
+        ]);
+    }
+
+    /**
      * Notifikasi menu Agenda yang belum dilihat pengguna saat ini.
      *
-     * Dipakai balon tab Agenda dan notifikasi lokal Android.
+     * Dipakai balon tab Agenda dan notifikasi lokal Android. Permintaan baru
+     * dan tanggapan (disetujui/ditolak) sama-sama ditampilkan untuk semua peran.
      */
     public function notifications(Request $request): JsonResponse
     {
@@ -300,15 +322,30 @@ class AgendaController extends Controller
             'count' => $items->count(),
             'items' => $items->map(fn (Agenda $agenda): array => [
                 'id' => $agenda->id,
-                'type' => $user?->isAdmin() ? 'request' : 'review',
+                'type' => match (true) {
+                    $agenda->isPending() && $user?->isAdmin() => 'request',
+                    $agenda->isPending() => 'submitted',
+                    $agenda->isApproved() => 'approved',
+                    default => 'rejected',
+                },
                 'approval_status' => $agenda->approval_status,
-                'title' => $user?->isAdmin()
-                    ? 'Permintaan Peminjaman Baru'
-                    : ($agenda->isApproved() ? 'Peminjaman Disetujui' : 'Peminjaman Ditolak'),
-                'body' => $user?->isAdmin()
-                    ? ($agenda->requester?->name ?? 'Bidang').': '.$agenda->place.' — '
+                'title' => match (true) {
+                    $agenda->isPending() && $user?->isAdmin() => 'Permintaan Peminjaman Baru',
+                    $agenda->isPending() => 'Permintaan Peminjaman Terkirim',
+                    $agenda->isApproved() => 'Peminjaman Disetujui',
+                    default => 'Peminjaman Ditolak',
+                },
+                'body' => match (true) {
+                    $agenda->isPending() && $user?->isAdmin() => ($agenda->requester?->name ?? 'Bidang')
+                        .': '.$agenda->place.' — '
+                        .($agenda->date?->locale('id')->translatedFormat('j F Y') ?? '—'),
+                    $agenda->isPending() => $agenda->place.' — '
                         .($agenda->date?->locale('id')->translatedFormat('j F Y') ?? '—')
-                    : $agenda->place.' — '.($agenda->date?->locale('id')->translatedFormat('j F Y') ?? '—'),
+                        .'. Menunggu persetujuan administrator.',
+                    default => $agenda->place.' — '
+                        .($agenda->date?->locale('id')->translatedFormat('j F Y') ?? '—')
+                        .' oleh '.($agenda->reviewer?->name ?? 'administrator').'.',
+                },
             ])->values()->all(),
         ]);
     }

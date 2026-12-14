@@ -232,6 +232,7 @@ trait PresentsApiData
             'can_delete' => $viewer !== null && $agenda->canBeDeletedBy($viewer),
             'can_approve' => $viewer !== null && $agenda->canBeApprovedBy($viewer),
             'can_mark_returned' => $viewer !== null && $agenda->canBeReturnedBy($viewer),
+            'can_cancel_return' => $viewer !== null && $agenda->canBeReturnCancelledBy($viewer),
             'tujuan' => $agenda->tujuan,
             'keterangan' => $agenda->keterangan,
             'person_in_charge' => $agenda->person_in_charge,

@@ -781,6 +781,173 @@ class AgendaTest extends TestCase
         $this->assertSame(Agenda::STATUS_DIPINJAM, $agenda->fresh()->status);
     }
 
+    public function test_a_returned_vehicle_shows_the_cancel_return_action(): void
+    {
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'place' => 'Pickup',
+            'status' => Agenda::STATUS_TERSEDIA,
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'tanggal_kembali' => now()->toDateString(),
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/agenda')
+            ->assertOk()
+            ->assertSee('data-confirm-action', escape: false)
+            ->assertSee('Batalkan konfirmasi kendaraan kembali', escape: false)
+            ->assertSee(route('agenda.return.cancel', $agenda), escape: false);
+    }
+
+    public function test_an_admin_can_cancel_a_vehicle_return_confirmation(): void
+    {
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'place' => 'Pickup',
+            'status' => Agenda::STATUS_TERSEDIA,
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'tanggal_kembali' => now()->toDateString(),
+        ]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post("/agenda/{$agenda->id}/batal-kembali")
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHas('status');
+
+        $agenda->refresh();
+
+        $this->assertSame(Agenda::STATUS_DIPINJAM, $agenda->status);
+        $this->assertNull($agenda->tanggal_kembali);
+    }
+
+    public function test_a_non_admin_cannot_cancel_a_vehicle_return_confirmation(): void
+    {
+        $agenda = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'status' => Agenda::STATUS_TERSEDIA,
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'tanggal_kembali' => now()->toDateString(),
+        ]);
+
+        $this->actingAs(User::factory()->create())
+            ->post("/agenda/{$agenda->id}/batal-kembali")
+            ->assertForbidden();
+
+        $this->assertSame(Agenda::STATUS_TERSEDIA, $agenda->fresh()->status);
+        $this->assertNotNull($agenda->fresh()->tanggal_kembali);
+    }
+
+    public function test_only_a_returned_vehicle_can_have_its_return_confirmation_cancelled(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $stillBorrowed = Agenda::factory()->create([
+            'jenis_pinjaman' => 'kendaraan',
+            'status' => Agenda::STATUS_DIPINJAM,
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'tanggal_kembali' => null,
+        ]);
+
+        $room = Agenda::factory()->create([
+            'jenis_pinjaman' => 'ruangan',
+            'status' => null,
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'tanggal_kembali' => now()->toDateString(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post("/agenda/{$stillBorrowed->id}/batal-kembali")
+            ->assertNotFound();
+
+        $this->actingAs($admin)
+            ->post("/agenda/{$room->id}/batal-kembali")
+            ->assertNotFound();
+    }
+
+    public function test_the_agenda_badge_counts_requests_and_reviews_for_every_role(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $otherAdmin = User::factory()->admin()->create();
+        $owner = User::factory()->create();
+
+        Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_PENDING,
+            'requested_by' => $owner->id,
+        ]);
+
+        Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'requested_by' => $owner->id,
+            'reviewed_by' => $otherAdmin->id,
+            'reviewed_at' => now(),
+        ]);
+
+        Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_REJECTED,
+            'requested_by' => $owner->id,
+            'reviewed_by' => $otherAdmin->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $expected = [
+            'pending' => 1,
+            'approved' => 1,
+            'rejected' => 1,
+            'reviewed' => 2,
+            'total' => 3,
+        ];
+
+        // Administrator melihat permintaan baru dan tanggapan admin lain.
+        $this->assertSame($expected, Agenda::sidebarBadge($admin));
+
+        // Pemohon melihat permintaannya sendiri dan tanggapannya.
+        $this->assertSame($expected, Agenda::sidebarBadge($owner));
+
+        // Akun bidang lain tidak menerima balon untuk permintaan orang lain.
+        $this->assertSame(0, Agenda::sidebarBadge(User::factory()->create())['total']);
+    }
+
+    public function test_an_admin_does_not_get_a_badge_for_their_own_review(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        Agenda::factory()->create([
+            'approval_status' => Agenda::APPROVAL_APPROVED,
+            'requested_by' => User::factory()->create()->id,
+            'reviewed_by' => $admin->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $this->assertSame(0, Agenda::sidebarBadge($admin)['total']);
+    }
+
+    public function test_the_agenda_badge_title_summarises_pending_and_reviewed_counts(): void
+    {
+        $this->assertSame('2 permintaan menunggu persetujuan', Agenda::sidebarBadgeTitle([
+            'pending' => 2,
+            'approved' => 0,
+            'rejected' => 0,
+            'reviewed' => 0,
+            'total' => 2,
+        ]));
+
+        $this->assertSame('1 menunggu · 2 disetujui · 1 ditolak', Agenda::sidebarBadgeTitle([
+            'pending' => 1,
+            'approved' => 2,
+            'rejected' => 1,
+            'reviewed' => 3,
+            'total' => 4,
+        ]));
+
+        $this->assertNull(Agenda::sidebarBadgeTitle([
+            'pending' => 0,
+            'approved' => 0,
+            'rejected' => 0,
+            'reviewed' => 0,
+            'total' => 0,
+        ]));
+    }
+
     public function test_opening_the_agenda_menu_clears_the_notification_badge(): void
     {
         $admin = User::factory()->admin()->create();

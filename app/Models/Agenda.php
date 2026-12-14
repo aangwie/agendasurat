@@ -236,6 +236,19 @@ class Agenda extends Model
     }
 
     /**
+     * Administrator boleh membatalkan konfirmasi kendaraan kembali
+     * (tersedia -> dipinjam) bila salah menandai pengembalian.
+     */
+    public function canBeReturnCancelledBy(User $user): bool
+    {
+        return $user->isAdmin()
+            && $this->jenis_pinjaman === 'kendaraan'
+            && $this->isApproved()
+            && $this->status === self::STATUS_TERSEDIA
+            && $this->tanggal_kembali !== null;
+    }
+
+    /**
      * Administrator boleh mengubah seluruh agenda; akun bidang hanya boleh
      * mengubah permintaannya sendiri yang masih menunggu persetujuan.
      */
@@ -293,17 +306,19 @@ class Agenda extends Model
     }
 
     /**
-     * Rincian balon notifikasi menu Agenda.
+     * Rincian balon notifikasi menu Agenda untuk semua peran.
      *
-     * - Administrator: jumlah permintaan peminjaman yang belum dilihat.
-     * - Akun bidang: jumlah tanggapan (disetujui/ditolak) atas permintaannya
-     *   yang belum dilihat.
+     * Balon menghitung permintaan peminjaman yang belum dilihat sekaligus
+     * tanggapan (disetujui/ditolak) yang belum dilihat:
+     * - Administrator melihat seluruh permintaan dan tanggapan, kecuali
+     *   tanggapan yang ia proses sendiri.
+     * - Akun bidang melihat permintaan serta tanggapan atas permintaannya.
      *
-     * @return array{pending: int, reviewed: int, total: int}
+     * @return array{pending: int, approved: int, rejected: int, reviewed: int, total: int}
      */
     public static function sidebarBadge(?User $user): array
     {
-        $badge = ['pending' => 0, 'reviewed' => 0, 'total' => 0];
+        $badge = ['pending' => 0, 'approved' => 0, 'rejected' => 0, 'reviewed' => 0, 'total' => 0];
 
         if ($user === null) {
             return $badge;
@@ -311,35 +326,39 @@ class Agenda extends Model
 
         $seenAt = AgendaView::seenAt($user);
 
-        if ($user->isAdmin()) {
-            $query = self::query()->pendingApproval();
+        $pending = self::query()->visibleTo($user)->pendingApproval();
+        $reviewed = self::query()->visibleTo($user)->whereNotNull('reviewed_at');
 
-            if ($seenAt !== null) {
-                $query->where('created_at', '>', $seenAt);
-            }
-
-            $badge['pending'] = $query->count();
-        } else {
-            $query = self::query()
-                ->where('requested_by', $user->id)
-                ->whereNotNull('reviewed_at');
-
-            if ($seenAt !== null) {
-                $query->where('reviewed_at', '>', $seenAt);
-            }
-
-            $badge['reviewed'] = $query->count();
+        if ($seenAt !== null) {
+            $pending->where('created_at', '>', $seenAt);
+            $reviewed->where('reviewed_at', '>', $seenAt);
         }
 
+        if ($user->isAdmin()) {
+            // Persetujuan/penolakan yang dilakukan sendiri bukan notifikasi baru.
+            $reviewed->where(function (Builder $query) use ($user): void {
+                $query->whereNull('reviewed_by')
+                    ->orWhere('reviewed_by', '<>', $user->id);
+            });
+        } else {
+            // Akun bidang hanya melihat permintaan dan tanggapannya sendiri.
+            $pending->where('requested_by', $user->id);
+            $reviewed->where('requested_by', $user->id);
+        }
+
+        $badge['pending'] = $pending->count();
+        $badge['approved'] = (clone $reviewed)->where('approval_status', self::APPROVAL_APPROVED)->count();
+        $badge['rejected'] = (clone $reviewed)->where('approval_status', self::APPROVAL_REJECTED)->count();
+        $badge['reviewed'] = $badge['approved'] + $badge['rejected'];
         $badge['total'] = $badge['pending'] + $badge['reviewed'];
 
         return $badge;
     }
 
     /**
-     * Keterangan balon notifikasi, mis. "2 permintaan menunggu persetujuan".
+     * Keterangan balon notifikasi, mis. "2 menunggu · 1 disetujui · 1 ditolak".
      *
-     * @param  array{pending: int, reviewed: int, total: int}  $badge
+     * @param  array{pending: int, approved: int, rejected: int, reviewed: int, total: int}  $badge
      */
     public static function sidebarBadgeTitle(array $badge): ?string
     {
@@ -347,16 +366,37 @@ class Agenda extends Model
             return null;
         }
 
-        return ($badge['pending'] ?? 0) > 0
-            ? ($badge['pending'] ?? 0).' permintaan menunggu persetujuan'
-            : ($badge['reviewed'] ?? 0).' tanggapan baru';
+        $pending = (int) ($badge['pending'] ?? 0);
+        $approved = (int) ($badge['approved'] ?? 0);
+        $rejected = (int) ($badge['rejected'] ?? 0);
+
+        // Tanpa tanggapan: pertahankan keterangan lama yang lebih jelas.
+        if ($approved === 0 && $rejected === 0) {
+            return $pending.' permintaan menunggu persetujuan';
+        }
+
+        $parts = [];
+
+        if ($pending > 0) {
+            $parts[] = $pending.' menunggu';
+        }
+
+        if ($approved > 0) {
+            $parts[] = $approved.' disetujui';
+        }
+
+        if ($rejected > 0) {
+            $parts[] = $rejected.' ditolak';
+        }
+
+        return implode(' · ', $parts);
     }
 
     /**
      * Agenda yang belum dilihat pengguna (untuk notifikasi aplikasi Android).
      *
-     * Isinya sama dengan angka balon: permintaan baru bagi administrator dan
-     * tanggapan baru bagi akun bidang.
+     * Isinya sama dengan angka balon: permintaan baru dan tanggapan baru
+     * (disetujui/ditolak) yang relevan bagi setiap peran.
      *
      * @return \Illuminate\Support\Collection<int, self>
      */
@@ -368,24 +408,37 @@ class Agenda extends Model
 
         $seenAt = AgendaView::seenAt($user);
 
-        if ($user->isAdmin()) {
-            $query = self::query()->pendingApproval()->with('requester');
+        $pending = self::query()
+            ->visibleTo($user)
+            ->pendingApproval()
+            ->with(['requester', 'reviewer']);
 
-            if ($seenAt !== null) {
-                $query->where('created_at', '>', $seenAt);
-            }
-        } else {
-            $query = self::query()
-                ->where('requested_by', $user->id)
-                ->whereNotNull('reviewed_at')
-                ->with('reviewer');
+        $reviewed = self::query()
+            ->visibleTo($user)
+            ->whereNotNull('reviewed_at')
+            ->with(['requester', 'reviewer']);
 
-            if ($seenAt !== null) {
-                $query->where('reviewed_at', '>', $seenAt);
-            }
+        if ($seenAt !== null) {
+            $pending->where('created_at', '>', $seenAt);
+            $reviewed->where('reviewed_at', '>', $seenAt);
         }
 
-        return $query->orderByDesc('id')->limit($limit)->get();
+        if ($user->isAdmin()) {
+            // Tanggapan yang diproses sendiri tidak perlu muncul lagi.
+            $reviewed->where(function (Builder $query) use ($user): void {
+                $query->whereNull('reviewed_by')
+                    ->orWhere('reviewed_by', '<>', $user->id);
+            });
+        } else {
+            $pending->where('requested_by', $user->id);
+            $reviewed->where('requested_by', $user->id);
+        }
+
+        return $pending->get()
+            ->concat($reviewed->get())
+            ->sortByDesc(fn (self $agenda): int => ($agenda->reviewed_at ?? $agenda->created_at)?->getTimestamp() ?? 0)
+            ->take($limit)
+            ->values();
     }
 
     /**

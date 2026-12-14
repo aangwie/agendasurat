@@ -11,10 +11,11 @@ import 'notification_service.dart';
 
 /// Memantau notifikasi menu Agenda dan mengatur balon pada tab Agenda.
 ///
-/// Administrator menerima pemberitahuan permintaan peminjaman baru, sedangkan
-/// akun bidang menerima pemberitahuan tanggapan (disetujui/ditolak) atas
-/// permintaannya. Balon tab menampilkan jumlah yang belum dilihat dan hilang
-/// setelah menu Agenda dibuka.
+/// Semua peran menerima pemberitahuan permintaan peminjaman baru dan tanggapan
+/// (disetujui/ditolak) yang relevan: administrator melihat seluruh permintaan
+/// serta tanggapan administrator lain, sedangkan akun bidang melihat permintaan
+/// dan tanggapan atas permintaannya sendiri. Balon tab menampilkan jumlah yang
+/// belum dilihat dan hilang setelah menu Agenda dibuka.
 class AgendaNotificationCenter with WidgetsBindingObserver {
   AgendaNotificationCenter({
     required this.session,
@@ -129,19 +130,22 @@ class AgendaNotificationCenter with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     final key = 'notif_agenda_$userId';
     final raw = prefs.getString(key);
-    final currentIds = items.map((item) => item.id).toSet();
+
+    // Kunci peristiwa, bukan hanya ID agenda: satu agenda dapat berpindah dari
+    // "permintaan" menjadi "disetujui/ditolak" dan tetap memicu notifikasi baru.
+    final currentKeys = items.map(_eventKey).toSet();
 
     // Kunjungan pertama: simpan antrean yang ada tanpa membanjiri notifikasi.
     if (raw == null) {
-      await prefs.setString(key, jsonEncode(currentIds.toList()));
+      await prefs.setString(key, jsonEncode(currentKeys.toList()));
 
       return;
     }
 
-    final seen = _decodeIdList(raw);
+    final seen = _decodeKeyList(raw);
 
     for (final item in items) {
-      if (seen.contains(item.id)) {
+      if (seen.contains(_eventKey(item))) {
         continue;
       }
 
@@ -153,23 +157,23 @@ class AgendaNotificationCenter with WidgetsBindingObserver {
       );
     }
 
-    await prefs.setString(key, jsonEncode(currentIds.toList()));
+    await prefs.setString(key, jsonEncode(currentKeys.toList()));
   }
 
-  Set<int> _decodeIdList(String raw) {
+  /// Kunci unik satu peristiwa notifikasi (agenda + jenis peristiwa).
+  String _eventKey(AgendaNotificationItem item) => '${item.id}:${item.type}';
+
+  Set<String> _decodeKeyList(String raw) {
     try {
       final decoded = jsonDecode(raw);
 
       if (decoded is List) {
-        return decoded
-            .map((item) => int.tryParse(item.toString()))
-            .whereType<int>()
-            .toSet();
+        return decoded.map((item) => item.toString()).toSet();
       }
     } catch (_) {
       // Data lama rusak: anggap belum pernah dilihat.
     }
 
-    return <int>{};
+    return <String>{};
   }
 }

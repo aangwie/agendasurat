@@ -31,6 +31,7 @@ class Agenda {
     this.canDelete = false,
     this.canApprove = false,
     this.canMarkReturned = false,
+    this.canCancelReturn = false,
     this.tujuan,
     this.keterangan,
     this.jumlahPeserta,
@@ -61,6 +62,7 @@ class Agenda {
       canDelete: asBool(json['can_delete']),
       canApprove: asBool(json['can_approve']),
       canMarkReturned: asBool(json['can_mark_returned']),
+      canCancelReturn: asBool(json['can_cancel_return']),
       tujuan: asString(json['tujuan']),
       keterangan: asString(json['keterangan']),
       personInCharge: asStringOr(json['person_in_charge'], '—'),
@@ -93,6 +95,7 @@ class Agenda {
   final bool canDelete;
   final bool canApprove;
   final bool canMarkReturned;
+  final bool canCancelReturn;
   final String? tujuan;
   final String? keterangan;
   final String personInCharge;

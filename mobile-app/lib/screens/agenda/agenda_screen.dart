@@ -301,6 +301,43 @@ class AgendaScreenState extends State<AgendaScreen> {
     }
   }
 
+  Future<void> _cancelReturn(Agenda agenda) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Batalkan konfirmasi kembali?'),
+        content: Text(
+          'Kendaraan ${agenda.tempatLabel} akan kembali berstatus Dipinjam '
+          'dan tanggal kembali dihapus.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Ya, batalkan'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      final message = await AppScope.of(context).agenda.cancelReturn(agenda.id);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      await _load(reset: true);
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -411,8 +448,9 @@ class AgendaScreenState extends State<AgendaScreen> {
             onReject: agenda.canApprove ? () => _reject(agenda) : null,
             onReturn:
                 agenda.canMarkReturned ? () => _markReturned(agenda) : null,
-            onDelete:
-                agenda.canDelete ? () => _confirmDelete(agenda) : null,
+            onCancelReturn:
+                agenda.canCancelReturn ? () => _cancelReturn(agenda) : null,
+            onDelete: agenda.canDelete ? () => _confirmDelete(agenda) : null,
           );
         },
       ),

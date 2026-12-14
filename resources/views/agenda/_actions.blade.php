@@ -62,6 +62,21 @@
     </button>
 @endif
 
+@if ($agenda->canBeReturnCancelledBy($user))
+    <form method="POST" action="{{ route('agenda.return.cancel', $agenda) }}" data-confirm-action
+        data-confirm-title="Batalkan konfirmasi kendaraan kembali?"
+        data-confirm-text="Kendaraan {{ $agenda->place }} akan kembali berstatus Dipinjam dan tanggal kembali dihapus."
+        data-confirm-button="Ya, batalkan" class="inline-flex">
+        @csrf
+
+        <button type="submit" title="Batalkan konfirmasi kendaraan kembali"
+            aria-label="Batalkan konfirmasi pengembalian kendaraan {{ $agenda->place }}"
+            class="grid size-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-amber-600 hover:text-white">
+            <x-icon name="arrow-uturn-left" class="size-4" />
+        </button>
+    </form>
+@endif
+
 @if ($agenda->canBeDeletedBy($user))
     <form method="POST" action="{{ route('agenda.destroy', $agenda) }}" data-confirm-delete
         data-confirm-title="Hapus agenda?"

@@ -19,7 +19,7 @@ layar untuk menyegarkan.
 | Surat Keluar | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | Surat Tugas | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun, serta **request nomor** ke administrator (akun bidang: kirim, pantau, ubah, hapus permintaan sendiri; admin: tanggapi/batalkan) |
 | SK Kadis | Daftar + pencarian + rincian, **tambah/ubah/hapus** sesuai hak akun |
-| Agenda | Daftar + pencarian, **tambah/ubah/hapus**, cek pemakaian ruangan/kendaraan pada tanggal tertentu, **pengajuan peminjaman** (akun bidang) + **setujui/tolak** (admin), **tandai kendaraan kembali** beserta tanggal kembali, dan balon notifikasi tab |
+| Agenda | Daftar + pencarian, **tambah/ubah/hapus**, cek pemakaian ruangan/kendaraan pada tanggal tertentu, **pengajuan peminjaman** (akun bidang) + **setujui/tolak** (admin), **tandai kendaraan kembali** beserta tanggal kembali, **batalkan konfirmasi kembali** bila salah tandai, dan balon notifikasi tab untuk semua peran |
 | Jadwal Kegiatan | Daftar + pencarian + rincian peserta, **tambah/ubah/hapus** beserta rencana notifikasi WhatsApp |
 | Klasifikasi | Telusuri kode arsip Permendagri 83/2022 (Pemda & Kemendagri) |
 | Kode Wilayah | Telusuri hierarki Kode Wilayah Kearsipan (Perbup Pacitan 87/2016) |
@@ -123,9 +123,9 @@ Skrip tersebut membangun tiga APK sekaligus dan menyalinnya ke folder `releases/
 
 | Berkas | Arsitektur | Peruntukan |
 | --- | --- | --- |
-| `agenda-surat-1.0.5-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
-| `agenda-surat-1.0.5-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
-| `agenda-surat-1.0.5-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
+| `agenda-surat-1.0.6-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
+| `agenda-surat-1.0.6-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
+| `agenda-surat-1.0.6-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
 
 Perintah manual yang setara:
 

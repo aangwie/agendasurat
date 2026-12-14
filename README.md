@@ -578,9 +578,11 @@ yang menyetujui atau menolaknya.
 
 Akun bidang hanya melihat agenda yang sudah disetujui ditambah pengajuannya sendiri.
 Setiap pengajuan baru mengirim notifikasi WhatsApp ke administrator; hasil persetujuan
-dikirim ke nomor pemohon. Balon angka pada menu **Agenda** menandai pengajuan baru
-(admin) atau tanggapan baru (pemohon) dan hilang setelah halaman Agenda dibuka
-(`POST /agenda/{id}/setujui`, `POST /agenda/{id}/tolak`).
+dikirim ke nomor pemohon. Balon angka pada menu **Agenda** tampil untuk **semua peran**:
+menghitung permintaan baru sekaligus tanggapan baru (disetujui/ditolak). Administrator
+melihat seluruh permintaan dan tanggapan administrator lain, sedangkan akun bidang
+melihat permintaan serta tanggapan atas permintaannya sendiri. Balon hilang setelah
+halaman Agenda dibuka (`POST /agenda/{id}/setujui`, `POST /agenda/{id}/tolak`).
 
 ### Kendaraan kembali
 
@@ -588,6 +590,12 @@ Untuk baris **Kendaraan** berstatus **Dipinjam**, administrator memakai aksi
 **Tandai Tersedia** (`POST /agenda/{id}/kembali`). Aksi ini mewajibkan
 `tanggal_kembali` dan mengubah status menjadi **Tersedia**, sehingga kendaraan dapat
 dijadwalkan lagi. Tanggal kembali juga tampil pada tabel dan formulir.
+
+Bila administrator keliru menandai kendaraan sudah kembali, aksi
+**Batalkan Konfirmasi Kembali** (`POST /agenda/{id}/batal-kembali`) mengembalikan
+status menjadi **Dipinjam** dan menghapus `tanggal_kembali`. Aksi ini memakai
+konfirmasi SweetAlert2 dan hanya tersedia untuk administrator pada kendaraan yang
+sudah disetujui dan berstatus **Tersedia**.
 
 ## Penanganan 419 Page Expired
 
@@ -791,9 +799,10 @@ langsung dari API server ini, dengan aksen warna yang sama (rose-600, zinc, navy
   90 hari). Middleware: `App\Http\Middleware\AuthenticateApiToken` (alias `api.token`).
 - Endpoint baca: dashboard, surat masuk/keluar/tugas, SK Kadis, agenda, jadwal kegiatan,
   klasifikasi, kode wilayah, profil instansi, dan pilihan formulir (`/meta`).
-- Endpoint tulis: surat masuk + disposisi/lampiran (khusus admin & Subbag Umum), agenda,
-  surat bernomor (keluar/tugas/SK Kadis), jadwal kegiatan, serta menu administrator
-  (pegawai, pengguna, profil instansi).
+- Endpoint tulis: surat masuk + disposisi/lampiran (khusus admin & Subbag Umum), agenda
+  (termasuk setujui/tolak, tandai kembali, dan batal konfirmasi kembali), surat bernomor
+  (keluar/tugas/SK Kadis), jadwal kegiatan, serta menu administrator (pegawai, pengguna,
+  profil instansi).
 - Lampiran surat: `GET /api/v1/surat-masuk/{id}/lampiran` memakai **signed URL** 60 menit,
   sehingga dapat dibuka di browser ponsel tanpa header Authorization.
 

@@ -234,6 +234,26 @@ class AgendaController extends Controller
     }
 
     /**
+     * Batalkan konfirmasi kendaraan kembali (tersedia -> dipinjam) bila
+     * administrator salah menandai pengembalian (khusus administrator).
+     */
+    public function cancelReturn(Request $request, Agenda $agenda): RedirectResponse
+    {
+        abort_unless($request->user()?->isAdmin() === true, 403);
+        abort_unless($agenda->canBeReturnCancelledBy($request->user()), 404);
+
+        $agenda->forceFill([
+            'status' => Agenda::STATUS_DIPINJAM,
+            'tanggal_kembali' => null,
+        ])->save();
+
+        return redirect()
+            ->route('agenda.index')
+            ->with('status', 'Konfirmasi pengembalian kendaraan '.$agenda->place
+                .' dibatalkan. Kendaraan kembali berstatus dipinjam.');
+    }
+
+    /**
      * Bersihkan atribut yang tidak relevan dengan jenis pinjaman.
      *
      * Tujuan hanya dipakai untuk kendaraan; keterangan hanya dipakai saat

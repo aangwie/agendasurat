@@ -131,6 +131,8 @@ Route::prefix('v1')->group(function () {
         Route::post('agenda/{agenda}/setujui', [AgendaController::class, 'approve'])->name('api.agenda.approve');
         Route::post('agenda/{agenda}/tolak', [AgendaController::class, 'reject'])->name('api.agenda.reject');
         Route::post('agenda/{agenda}/kembali', [AgendaController::class, 'markReturned'])->name('api.agenda.return');
+        Route::post('agenda/{agenda}/batal-kembali', [AgendaController::class, 'cancelReturn'])
+            ->name('api.agenda.return.cancel');
         Route::get('agenda/{agenda}', [AgendaController::class, 'show'])->name('api.agenda.show');
         Route::put('agenda/{agenda}', [AgendaController::class, 'update'])->name('api.agenda.update');
         Route::delete('agenda/{agenda}', [AgendaController::class, 'destroy'])->name('api.agenda.destroy');

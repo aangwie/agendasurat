@@ -171,6 +171,9 @@ Route::middleware('auth')->group(function () {
     Route::post('agenda/{agenda}/setujui', [AgendaController::class, 'approve'])->name('agenda.approve');
     Route::post('agenda/{agenda}/tolak', [AgendaController::class, 'reject'])->name('agenda.reject');
     Route::post('agenda/{agenda}/kembali', [AgendaController::class, 'markReturned'])->name('agenda.return');
+    // Membatalkan konfirmasi pengembalian bila administrator salah menandai.
+    Route::post('agenda/{agenda}/batal-kembali', [AgendaController::class, 'cancelReturn'])
+        ->name('agenda.return.cancel');
     Route::put('agenda/{agenda}', [AgendaController::class, 'update'])->name('agenda.update');
     Route::delete('agenda/{agenda}', [AgendaController::class, 'destroy'])->name('agenda.destroy');
 

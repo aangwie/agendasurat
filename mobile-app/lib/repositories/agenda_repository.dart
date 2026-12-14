@@ -79,6 +79,15 @@ class AgendaRepository {
     );
   }
 
+  /// Batalkan konfirmasi kendaraan kembali (tersedia -> dipinjam).
+  Future<String> cancelReturn(int id) async {
+    final json = await _api.post('/api/v1/agenda/$id/batal-kembali');
+    return asStringOr(
+      json['message'],
+      'Konfirmasi pengembalian kendaraan dibatalkan.',
+    );
+  }
+
   /// Notifikasi menu Agenda yang belum dilihat (balon tab & notifikasi lokal).
   Future<AgendaNotificationBatch> notifications() async {
     final json = await _api.get('/api/v1/agenda/notifications');

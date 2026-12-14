@@ -351,19 +351,23 @@ onReady(() => {
         const form = event.target;
 
         if (!(form instanceof HTMLFormElement)
-            || !form.matches('[data-confirm-delete]')
+            || (!form.matches('[data-confirm-delete]') && !form.matches('[data-confirm-action]'))
             || form.dataset.confirmed === 'true') {
             return;
         }
 
         event.preventDefault();
 
+        const isDelete = form.matches('[data-confirm-delete]');
+
         Swal.fire({
-            title: form.dataset.confirmTitle ?? 'Hapus data ini?',
-            text: form.dataset.confirmText ?? 'Data yang dihapus tidak dapat dikembalikan.',
+            title: form.dataset.confirmTitle ?? (isDelete ? 'Hapus data ini?' : 'Lanjutkan aksi ini?'),
+            text: form.dataset.confirmText ?? (isDelete
+                ? 'Data yang dihapus tidak dapat dikembalikan.'
+                : 'Pastikan tindakan ini sudah benar.'),
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonText: form.dataset.confirmButton ?? 'Ya, hapus',
+            confirmButtonText: form.dataset.confirmButton ?? (isDelete ? 'Ya, hapus' : 'Ya, lanjutkan'),
             cancelButtonText: 'Batal',
             confirmButtonColor: '#e11d48',
             cancelButtonColor: '#52525b',

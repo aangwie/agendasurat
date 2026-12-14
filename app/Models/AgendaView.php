@@ -10,10 +10,9 @@ use Illuminate\Support\Carbon;
 /**
  * Waktu terakhir seorang pengguna membuka menu Agenda.
  *
- * Dipakai balon notifikasi menu Agenda: administrator melihat jumlah permintaan
- * peminjaman yang belum disetujui, sedangkan akun bidang melihat jumlah
- * tanggapan (disetujui/ditolak) yang belum dibaca. Balon hilang begitu menu
- * Agenda dibuka.
+ * Dipakai balon notifikasi menu Agenda: menghitung permintaan peminjaman baru
+ * dan tanggapan (disetujui/ditolak) yang belum dibaca sesuai peran pengguna.
+ * Balon hilang begitu menu Agenda dibuka.
  */
 class AgendaView extends Model
 {

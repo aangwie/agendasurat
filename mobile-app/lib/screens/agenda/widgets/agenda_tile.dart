@@ -15,6 +15,7 @@ class AgendaTile extends StatelessWidget {
     this.onApprove,
     this.onReject,
     this.onReturn,
+    this.onCancelReturn,
     this.onDelete,
   });
 
@@ -23,12 +24,14 @@ class AgendaTile extends StatelessWidget {
   final VoidCallback? onApprove;
   final VoidCallback? onReject;
   final VoidCallback? onReturn;
+  final VoidCallback? onCancelReturn;
   final VoidCallback? onDelete;
 
   bool get _hasMenu =>
       onApprove != null ||
       onReject != null ||
       onReturn != null ||
+      onCancelReturn != null ||
       onTap != null ||
       onDelete != null;
 
@@ -152,8 +155,8 @@ class AgendaTile extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (agenda.isKendaraan && agenda.tanggalKembaliLabel != null) ...<
-                    Widget>[
+                if (agenda.isKendaraan &&
+                    agenda.tanggalKembaliLabel != null) ...<Widget>[
                   const SizedBox(height: 4),
                   Row(
                     children: <Widget>[
@@ -177,8 +180,8 @@ class AgendaTile extends StatelessWidget {
                     ],
                   ),
                 ],
-                if (agenda.isPending && agenda.requesterName != null) ...<
-                    Widget>[
+                if (agenda.isPending &&
+                    agenda.requesterName != null) ...<Widget>[
                   const SizedBox(height: 4),
                   Row(
                     children: <Widget>[
@@ -274,6 +277,9 @@ class AgendaTile extends StatelessWidget {
           case 'return':
             onReturn?.call();
             break;
+          case 'cancel-return':
+            onCancelReturn?.call();
+            break;
           case 'edit':
             onTap?.call();
             break;
@@ -308,6 +314,15 @@ class AgendaTile extends StatelessWidget {
               icon: Icons.assignment_return_outlined,
               label: 'Tandai tersedia',
               color: AppColors.navy900,
+            ),
+          ),
+        if (onCancelReturn != null)
+          const PopupMenuItem<String>(
+            value: 'cancel-return',
+            child: _MenuRow(
+              icon: Icons.undo_rounded,
+              label: 'Batalkan konfirmasi kembali',
+              color: AppColors.amber600,
             ),
           ),
         if (onTap != null)
