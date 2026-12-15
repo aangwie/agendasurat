@@ -280,6 +280,7 @@ class AgendaTest extends TestCase
             'place' => 'Pickup',
             'jam_mulai' => null,
             'jam_selesai' => null,
+            'status' => Agenda::STATUS_DIPINJAM,
             'tujuan' => 'Kecamatan Sukamaju',
             'participants' => 'Monitoring sekolah',
         ]);
@@ -403,6 +404,49 @@ class AgendaTest extends TestCase
         $this->actingAs($user)
             ->post('/agenda', $this->payload([
                 'date' => now()->addDays(5)->format('Y-m-d'),
+                'jenis_pinjaman' => 'kendaraan',
+                'place' => 'Pickup',
+                'jam_mulai' => null,
+                'jam_selesai' => null,
+                'tujuan' => 'Dinas Pendidikan Provinsi',
+            ]))
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(2, Agenda::query()->where('place', 'Pickup')->count());
+    }
+
+    public function test_a_vehicle_can_be_booked_again_on_the_same_date_after_it_is_marked_tersedia(): void
+    {
+        $date = now()->addDay()->format('Y-m-d');
+
+        $agenda = Agenda::factory()->create([
+            'date' => $date,
+            'jenis_pinjaman' => 'kendaraan',
+            'place' => 'Pickup',
+            'jam_mulai' => null,
+            'jam_selesai' => null,
+            'status' => Agenda::STATUS_DIPINJAM,
+            'tujuan' => 'Kecamatan Sukamaju',
+        ]);
+
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->post("/agenda/{$agenda->id}/kembali", ['tanggal_kembali' => $date])
+            ->assertRedirect(route('agenda.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(Agenda::STATUS_TERSEDIA, $agenda->fresh()->status);
+
+        $this->actingAs($admin)
+            ->getJson("/agenda/ketersediaan?tanggal={$date}&jenis=kendaraan")
+            ->assertOk()
+            ->assertJsonCount(0, 'bookings');
+
+        $this->actingAs($admin)
+            ->post('/agenda', $this->payload([
+                'date' => $date,
                 'jenis_pinjaman' => 'kendaraan',
                 'place' => 'Pickup',
                 'jam_mulai' => null,

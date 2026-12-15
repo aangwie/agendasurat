@@ -27,7 +27,7 @@ Aplikasi tata usaha digital untuk mencatat surat masuk, surat keluar, dan agenda
   - **Kendaraan** → dropdown **Kijang Inova / Kijang LGX / Toyota Avanza / Pickup / Lainnya** + input **Tujuan** (wajib); pilih *Lainnya* untuk mengisi **Keterangan**;
   - **Lainnya** → input tempat bebas.
 
-  **Tidak bisa dobel**: kendaraan hanya sekali per tanggal; ruangan boleh dipinjam lagi pada tanggal yang sama setelah jam selesai (mis. dipakai 08.00–12.30, peminjaman 12.50–15.00 diizinkan), tetapi ditolak bila jamnya beririsan.
+  **Tidak bisa dobel**: kendaraan hanya sekali per tanggal sampai peminjaman sebelumnya ditandai **Tersedia**; setelah ditandai tersedia, kendaraan boleh dipinjam lagi pada tanggal yang sama maupun tanggal lain. Ruangan boleh dipinjam lagi pada tanggal yang sama setelah jam selesai (mis. dipakai 08.00–12.30, peminjaman 12.50–15.00 diizinkan), tetapi ditolak bila jamnya beririsan.
 - **Pengguna (CRUD)**: kelola akun per bidang — nama bidang, kode bidang (format register, mis. `408.37.06`), email, no HP (opsional), password + konfirmasi password; datatable dengan pencarian (termasuk kode bidang), slice data 10/25/50/100, pagination, serta aksi ikon edit & hapus (konfirmasi SweetAlert2). Akun yang sedang dipakai tidak dapat dihapus.
 - **Data Pegawai (admin)**: CRUD pegawai — **Nama Pegawai, NIP, Jabatan, Bidang** (dipilih dari data pengguna, bukan input bebas), dan **Nomor HP**; datatable dengan pencarian (nama, NIP, jabatan, bidang, no HP), slice data 10/25/50/100, dan pagination.
 - **Jadwal Kegiatan**: input **Nama Pegawai (multi select dengan pencarian), Tanggal Kegiatan, Jam, Tempat, dan Acara**; datatable dengan pencarian, slice data 10/25/50/100, dan pagination. Pegawai terpilih otomatis menerima **notifikasi WhatsApp** (lihat bagian *Jadwal Kegiatan & Notifikasi*).
@@ -531,7 +531,7 @@ Kolom formulir **Tambah Agenda**:
 
 | Jenis | Aturan |
 | --- | --- |
-| **Kendaraan** | Satu kendaraan **hanya boleh dipakai sekali per tanggal**. Jika sudah dijadwalkan pada tanggal tersebut, kendaraan tidak bisa dipilih lagi (opsi dinonaktifkan) dan server menolak penyimpanan. |
+| **Kendaraan** | Satu kendaraan **hanya boleh dipakai sekali per tanggal** sampai peminjaman sebelumnya ditandai **Tersedia**. Selama belum dikembalikan, kendaraan tidak bisa dipilih lagi (opsi dinonaktifkan) dan server menolak penyimpanan. Setelah ditandai tersedia, kendaraan dapat dipinjam lagi pada tanggal yang sama maupun tanggal lain. |
 | **Ruangan** | Ruangan boleh dipinjam lebih dari sekali pada tanggal yang sama **selama jamnya tidak beririsan**. Contoh: ruangan dipakai **08.00–12.30**, peminjaman berikutnya **12.50–15.00** pada tanggal yang sama **diizinkan**. Jika rentangnya beririsan (mis. 12.00–14.00), permintaan ditolak. |
 
 Penerapan aturan:

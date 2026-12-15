@@ -510,9 +510,10 @@ class Agenda extends Model
     /**
      * Cek bentrok pemakaian tempat/kendaraan.
      *
-     * - Kendaraan: tidak boleh dipakai lagi pada tanggal yang sama. Selain itu,
-     *   kendaraan yang masih berstatus "dipinjam" terkunci pada tanggal mana pun
-     *   sampai statusnya diubah menjadi "tersedia" (selesai).
+     * - Kendaraan: tidak boleh dipakai lagi pada tanggal yang sama selama
+     *   peminjaman sebelumnya belum ditandai "tersedia". Kendaraan yang masih
+     *   berstatus "dipinjam" juga terkunci pada tanggal mana pun sampai
+     *   statusnya diubah menjadi "tersedia" (selesai).
      * - Ruangan: bentrok hanya bila rentang jam saling beririsan. Ruangan boleh
      *   dipinjam lagi pada tanggal yang sama setelah jam selesai sebelumnya.
      *
@@ -540,13 +541,19 @@ class Agenda extends Model
             $query->whereKeyNot($kecualiId);
         }
 
-        // Kendaraan: sekali pakai per tanggal (sepanjang hari), dan tetap
-        // terkunci pada tanggal mana pun selama statusnya masih "dipinjam".
+        // Kendaraan: terkunci pada tanggal mana pun selama statusnya masih
+        // "dipinjam", atau pada tanggal yang sama bila belum ditandai tersedia.
         if ($jenis !== 'ruangan') {
             return $query
                 ->where(function (Builder $query) use ($tanggal) {
-                    $query->whereDate('date', $tanggal)
-                        ->orWhere('status', self::STATUS_DIPINJAM);
+                    $query->where('status', self::STATUS_DIPINJAM)
+                        ->orWhere(function (Builder $query) use ($tanggal) {
+                            $query->whereDate('date', $tanggal)
+                                ->where(function (Builder $query) {
+                                    $query->whereNull('status')
+                                        ->orWhere('status', '<>', self::STATUS_TERSEDIA);
+                                });
+                        });
                 })
                 ->first();
         }
@@ -576,7 +583,8 @@ class Agenda extends Model
      *
      * Untuk kendaraan, data yang masih berstatus "dipinjam" ikut disertakan
      * meskipun tanggalnya berbeda karena kendaraan tersebut terkunci sampai
-     * statusnya diubah menjadi "tersedia".
+     * statusnya diubah menjadi "tersedia". Peminjaman pada tanggal yang sama
+     * yang sudah berstatus "tersedia" tidak lagi dianggap sebagai pemakaian.
      *
      * @return \Illuminate\Support\Collection<int, array{id: int, date: ?string, place: string, jam_mulai: ?string, jam_selesai: ?string, status: ?string, approval_status: ?string, acara: string}>
      */
@@ -596,8 +604,14 @@ class Agenda extends Model
             ->when(
                 $jenis === 'kendaraan',
                 fn (Builder $query) => $query->where(function (Builder $query) use ($tanggal) {
-                    $query->whereDate('date', $tanggal)
-                        ->orWhere('status', self::STATUS_DIPINJAM);
+                    $query->where('status', self::STATUS_DIPINJAM)
+                        ->orWhere(function (Builder $query) use ($tanggal) {
+                            $query->whereDate('date', $tanggal)
+                                ->where(function (Builder $query) {
+                                    $query->whereNull('status')
+                                        ->orWhere('status', '<>', self::STATUS_TERSEDIA);
+                                });
+                        });
                 }),
                 fn (Builder $query) => $query->whereDate('date', $tanggal),
             )
