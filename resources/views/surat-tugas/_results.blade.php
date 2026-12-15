@@ -33,7 +33,7 @@
 </div>
 
 <div class="overflow-x-auto">
-    <table class="w-full min-w-[84rem] text-left text-sm">
+    <table class="w-full min-w-[92rem] text-left text-sm">
         <caption class="sr-only">Daftar surat tugas</caption>
 
         <thead class="border-b border-zinc-100 bg-white text-[10px] tracking-wider text-zinc-500 uppercase">
@@ -45,6 +45,7 @@
                 <th scope="col" class="w-24 px-4 py-3 font-semibold">Subkode</th>
                 <th scope="col" class="w-56 px-4 py-3 font-semibold">Nomor Surat Tugas</th>
                 <th scope="col" class="px-4 py-3 font-semibold">Perihal</th>
+                <th scope="col" class="w-48 px-4 py-3 font-semibold">Lampiran</th>
                 <th scope="col" class="w-36 px-4 py-3 font-semibold">Tanggal Surat</th>
                 <th scope="col" class="w-64 px-4 py-3 font-semibold">Bidang</th>
                 <th scope="col" class="w-44 px-4 py-3 font-semibold">Dibuat Oleh</th>
@@ -91,6 +92,23 @@
                         <p class="line-clamp-2 max-w-[24rem]">{{ $letter->subject }}</p>
                     </td>
 
+                    <td class="px-4 py-3 align-top">
+                        @php($requestAttachment = $letter->numberRequest)
+
+                        @if ($requestAttachment?->hasStoredAttachment())
+                            <a href="{{ route('surat-keluar.permintaan.lampiran', $requestAttachment) }}"
+                                target="_blank" rel="noopener"
+                                title="Buka lampiran {{ $requestAttachment->attachmentLabel() }}"
+                                class="inline-flex max-w-[14rem] items-center gap-1.5 text-[11px] font-semibold text-sky-600 hover:text-sky-700">
+                                <x-icon :name="$requestAttachment->attachmentPreviewKind() === 'image' ? 'photo' : 'document-text'"
+                                    class="size-3.5 shrink-0" />
+                                <span class="truncate">{{ $requestAttachment->attachmentLabel() }}</span>
+                            </a>
+                        @else
+                            <span class="text-xs text-zinc-300">—</span>
+                        @endif
+                    </td>
+
                     <td class="px-4 py-3 align-top whitespace-nowrap text-zinc-600">
                         {{ $letter->letterDateLabel() }}
                     </td>
@@ -121,7 +139,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="11" class="px-6 py-14 text-center">
+                    <td colspan="12" class="px-6 py-14 text-center">
                         <span class="mx-auto grid size-12 place-items-center rounded-full bg-zinc-100 text-zinc-400">
                             <x-icon name="clipboard-document-list" class="size-6" />
                         </span>

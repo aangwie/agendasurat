@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class TaskLetter extends Model
 {
@@ -108,6 +109,18 @@ class TaskLetter extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Permintaan nomor surat tugas yang diterbitkan oleh surat ini.
+     *
+     * Lampiran (gambar/berkas) pada permintaan ditampilkan pada tabel surat.
+     *
+     * @return HasOne<LetterNumberRequest, $this>
+     */
+    public function numberRequest(): HasOne
+    {
+        return $this->hasOne(LetterNumberRequest::class, 'task_letter_id');
     }
 
     /**

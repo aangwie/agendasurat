@@ -61,7 +61,7 @@ class OutgoingLetterController extends Controller
         }
 
         $letters = OutgoingLetter::query()
-            ->with('user')
+            ->with(['user', 'numberRequest'])
             ->search($search)
             ->orderByDesc('year')
             ->orderByDesc('code')

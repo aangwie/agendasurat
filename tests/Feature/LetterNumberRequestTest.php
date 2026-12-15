@@ -974,6 +974,55 @@ class LetterNumberRequestTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_letter_tables_show_the_attachment_of_the_fulfilled_request(): void
+    {
+        Storage::fake(LetterNumberRequest::ATTACHMENT_DISK);
+
+        $admin = User::factory()->admin()->create();
+        $bidang = $this->bidangUser();
+
+        $outgoingPath = UploadedFile::fake()
+            ->image('lampiran-keluar.jpg')
+            ->store('letter-number-requests', LetterNumberRequest::ATTACHMENT_DISK);
+        $taskPath = UploadedFile::fake()
+            ->create('lampiran-tugas.pdf', 120, 'application/pdf')
+            ->store('letter-number-requests', LetterNumberRequest::ATTACHMENT_DISK);
+
+        $outgoing = OutgoingLetter::factory()->create(['user_id' => $admin->id]);
+        $outgoingRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_OUTGOING,
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'outgoing_letter_id' => $outgoing->id,
+            'attachment_path' => $outgoingPath,
+            'attachment_name' => 'lampiran-keluar.jpg',
+            'fulfilled_at' => now(),
+        ]);
+
+        $task = TaskLetter::factory()->create(['user_id' => $admin->id]);
+        $taskRequest = LetterNumberRequest::factory()->create([
+            'user_id' => $bidang->id,
+            'letter_type' => LetterNumberRequest::TYPE_TASK,
+            'status' => LetterNumberRequest::STATUS_FULFILLED,
+            'task_letter_id' => $task->id,
+            'attachment_path' => $taskPath,
+            'attachment_name' => 'lampiran-tugas.pdf',
+            'fulfilled_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get('/surat-keluar')
+            ->assertOk()
+            ->assertSee('lampiran-keluar.jpg')
+            ->assertSee(route('surat-keluar.permintaan.lampiran', $outgoingRequest), escape: false);
+
+        $this->actingAs($admin)
+            ->get('/surat-tugas')
+            ->assertOk()
+            ->assertSee('lampiran-tugas.pdf')
+            ->assertSee(route('surat-keluar.permintaan.lampiran', $taskRequest), escape: false);
+    }
+
     public function test_a_bidang_user_can_replace_and_remove_a_request_attachment(): void
     {
         Storage::fake(LetterNumberRequest::ATTACHMENT_DISK);

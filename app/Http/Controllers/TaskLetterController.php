@@ -61,7 +61,7 @@ class TaskLetterController extends Controller
         }
 
         $letters = TaskLetter::query()
-            ->with('user')
+            ->with(['user', 'numberRequest'])
             ->search($search)
             ->orderByDesc('year')
             ->orderByDesc('code')
