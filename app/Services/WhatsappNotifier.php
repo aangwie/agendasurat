@@ -15,11 +15,12 @@ use Illuminate\Support\Facades\URL;
 use Throwable;
 
 /**
- * Notifikasi WhatsApp untuk administrator.
+ * Notifikasi WhatsApp untuk administrator dan bidang.
  *
- * Dipakai saat surat keluar atau surat tugas baru dicatat. Nomor administrator
- * yang sama dengan nomor WhatsApp gateway (perangkat pengirim) dilewati agar
- * notifikasi tidak dikirim ke perangkat sendiri.
+ * Surat keluar/surat tugas baru diberitahukan ke nomor WhatsApp bidang pemilik
+ * (atau bidang pemohon nomor), bukan ke administrator. Permintaan nomor baru,
+ * SK Kadis, dan agenda tetap diberitahukan ke administrator. Nomor yang sama
+ * dengan nomor WhatsApp gateway (perangkat pengirim) selalu dilewati.
  */
 class WhatsappNotifier
 {
@@ -108,23 +109,31 @@ class WhatsappNotifier
     }
 
     /**
-     * Kirim notifikasi surat keluar baru ke seluruh administrator.
+     * Kirim notifikasi surat keluar baru ke bidang pemilik surat.
      *
      * @return array{ok: bool, sent: int, skipped: int, failed: int, message: string}
      */
     public function notifyOutgoingLetter(OutgoingLetter $letter): array
     {
-        return $this->notifyAdmins($this->outgoingLetterMessage($letter));
+        return $this->notifyBidang(
+            $letter->kode_bidang,
+            $letter->bidang,
+            $this->outgoingLetterMessage($letter),
+        );
     }
 
     /**
-     * Kirim notifikasi surat tugas baru ke seluruh administrator.
+     * Kirim notifikasi surat tugas baru ke bidang pemilik surat.
      *
      * @return array{ok: bool, sent: int, skipped: int, failed: int, message: string}
      */
     public function notifyTaskLetter(TaskLetter $letter): array
     {
-        return $this->notifyAdmins($this->taskLetterMessage($letter));
+        return $this->notifyBidang(
+            $letter->kode_bidang,
+            $letter->bidang,
+            $this->taskLetterMessage($letter),
+        );
     }
 
     /**
@@ -158,9 +167,22 @@ class WhatsappNotifier
             return ['ok' => false, 'message' => 'Notifikasi WhatsApp dinonaktifkan.'];
         }
 
-        $phone = filled($request->user?->phone)
-            ? $this->gateway->normalizePhone((string) $request->user->phone)
+        $requester = $request->user;
+        $phone = filled($requester?->phone)
+            ? $this->gateway->normalizePhone((string) $requester->phone)
             : null;
+
+        // Bila akun pemohon belum punya nomor, pakai nomor akun lain pada
+        // bidang yang sama agar notifikasi tetap sampai ke bidang pemohon.
+        if ($phone === null) {
+            $bidang = $this->resolveBidangUser($request->kode_bidang, $request->bidang_name);
+
+            if ($bidang !== null) {
+                $phone = filled($bidang->phone)
+                    ? $this->gateway->normalizePhone((string) $bidang->phone)
+                    : null;
+            }
+        }
 
         if ($phone === null) {
             return ['ok' => false, 'message' => 'Pemohon belum memiliki nomor WhatsApp.'];
@@ -677,6 +699,123 @@ class WhatsappNotifier
             'status' => $status,
             'message' => $message,
         ];
+    }
+
+    /**
+     * Kirim pesan ke nomor WhatsApp bidang pemilik surat.
+     *
+     * @return array{ok: bool, sent: int, skipped: int, failed: int, message: string}
+     */
+    private function notifyBidang(?string $kodeBidang, ?string $bidangName, string $message): array
+    {
+        if (! $this->enabled()) {
+            return $this->result(false, 0, 0, 0, 'Notifikasi WhatsApp dinonaktifkan.');
+        }
+
+        $user = $this->resolveBidangUser($kodeBidang, $bidangName);
+
+        if ($user === null) {
+            return $this->result(
+                false,
+                0,
+                1,
+                0,
+                'Notifikasi WhatsApp tidak dikirim karena bidang pemilik surat tidak ditemukan.',
+            );
+        }
+
+        $phone = filled($user->phone)
+            ? $this->gateway->normalizePhone((string) $user->phone)
+            : null;
+
+        if ($phone === null) {
+            return $this->result(
+                false,
+                0,
+                1,
+                0,
+                'Notifikasi WhatsApp tidak dikirim karena bidang belum memiliki nomor WhatsApp.',
+            );
+        }
+
+        if ($phone === $this->gatewayPhone()) {
+            return $this->result(
+                false,
+                0,
+                1,
+                0,
+                'Notifikasi WhatsApp tidak dikirim karena nomor bidang sama dengan nomor gateway.',
+            );
+        }
+
+        $timeout = max(3, (int) config('whatsapp-gateway.notify_timeout', 5));
+
+        $health = $this->gateway->health($timeout);
+
+        if (! $health['ok']) {
+            return $this->result(
+                false,
+                0,
+                0,
+                0,
+                'Notifikasi WhatsApp tidak dikirim karena gateway tidak dapat dihubungi.',
+            );
+        }
+
+        try {
+            $result = $this->gateway->send($phone, $message, $timeout);
+        } catch (Throwable $exception) {
+            return $this->result(false, 0, 0, 1, 'Notifikasi WhatsApp tidak terkirim. '.$exception->getMessage());
+        }
+
+        if (! $result['ok']) {
+            return $this->result(
+                false,
+                0,
+                0,
+                1,
+                'Notifikasi WhatsApp tidak terkirim. '.(string) ($result['message'] ?? 'Gagal dikirim.'),
+            );
+        }
+
+        return $this->result(
+            true,
+            1,
+            0,
+            0,
+            'Notifikasi WhatsApp terkirim ke bidang '.$user->bidangLabel().'.',
+        );
+    }
+
+    /**
+     * Cari akun bidang berdasarkan kode bidang, lalu nama bidang sebagai cadangan.
+     *
+     * Bila satu bidang memiliki beberapa akun, akun yang memiliki nomor WhatsApp
+     * dipilih lebih dulu.
+     */
+    private function resolveBidangUser(?string $kodeBidang, ?string $bidangName): ?User
+    {
+        $kodeBidang = trim((string) $kodeBidang);
+        $bidangName = trim((string) $bidangName);
+
+        $candidates = collect();
+
+        if ($kodeBidang !== '') {
+            $candidates = User::query()
+                ->where('kode_bidang', $kodeBidang)
+                ->orderBy('name')
+                ->get();
+        }
+
+        if ($candidates->isEmpty() && $bidangName !== '') {
+            $candidates = User::query()
+                ->where('name', $bidangName)
+                ->orderBy('name')
+                ->get();
+        }
+
+        return $candidates->first(fn (User $user): bool => filled($user->phone))
+            ?? $candidates->first();
     }
 
     /**

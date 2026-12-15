@@ -70,9 +70,11 @@ return [
     | Notifikasi Surat
     |--------------------------------------------------------------------------
     |
-    | Bila aktif, administrator menerima pesan WhatsApp setiap ada surat keluar
-    | atau surat tugas baru. Nomor admin yang sama dengan nomor WhatsApp gateway
-    | otomatis dilewati agar tidak mengirim pesan ke perangkat sendiri.
+    | Bila aktif, surat keluar/surat tugas baru diberitahukan ke nomor WhatsApp
+    | bidang pemilik atau bidang pemohon nomor (bukan administrator). Permintaan
+    | nomor baru, SK Kadis, dan agenda tetap diberitahukan ke administrator.
+    | Nomor yang sama dengan nomor WhatsApp gateway otomatis dilewati agar tidak
+    | mengirim pesan ke perangkat sendiri.
     |
     */
 

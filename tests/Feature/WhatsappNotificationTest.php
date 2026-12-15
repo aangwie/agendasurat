@@ -60,6 +60,7 @@ class WhatsappNotificationTest extends TestCase
             ?? User::factory()->create([
                 'name' => 'Bidang PTK',
                 'kode_bidang' => '408.37.06',
+                'phone' => '0812-4444-4444',
             ]);
     }
 
@@ -111,7 +112,7 @@ class WhatsappNotificationTest extends TestCase
         ]);
     }
 
-    public function test_creating_an_outgoing_letter_notifies_admins_but_not_the_gateway_number(): void
+    public function test_creating_an_outgoing_letter_notifies_the_bidang_instead_of_admins(): void
     {
         Http::fake([
             'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
@@ -126,13 +127,13 @@ class WhatsappNotificationTest extends TestCase
 
         $this->assertSame(1, OutgoingLetter::query()->count());
 
-        // Hanya admin dengan nomor berbeda yang menerima notifikasi.
+        // Hanya bidang pemilik surat yang menerima notifikasi.
         $sends = Http::recorded(fn (Request $request): bool => str_contains($request->url(), '/send'));
         $this->assertCount(1, $sends);
         Http::assertSent(function (Request $request): bool {
             return $request->url() === 'http://gateway.billnesia.com/send'
                 && $request['device_id'] === 'agenda-surat'
-                && $request['nomor_penerima'] === '6281222222222'
+                && $request['nomor_penerima'] === '6281244444444'
                 && str_contains((string) $request['pesan'], 'Surat Keluar Baru')
                 && str_contains((string) $request['pesan'], '421.2/0001/408.37.06/2026')
                 && str_contains((string) $request['pesan'], 'Undangan Rapat Koordinasi');
@@ -141,15 +142,14 @@ class WhatsappNotificationTest extends TestCase
         $status = (string) session('status');
 
         $this->assertStringContainsString('berhasil ditambahkan', $status);
-        $this->assertStringContainsString('terkirim ke 1 admin', $status);
-        $this->assertStringContainsString('dilewati', $status);
+        $this->assertStringContainsString('terkirim ke bidang', $status);
 
-        // Nomor gateway & pengguna biasa tidak pernah dikirimi pesan.
+        // Administrator (termasuk nomor gateway) tidak pernah dikirimi pesan.
         Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/send')
-            && in_array((string) ($request['nomor_penerima'] ?? ''), [self::GATEWAY_PHONE, '6281333333333'], true));
+            && in_array((string) ($request['nomor_penerima'] ?? ''), ['6281222222222', self::GATEWAY_PHONE, '6281333333333'], true));
     }
 
-    public function test_creating_a_task_letter_notifies_admins(): void
+    public function test_creating_a_task_letter_notifies_the_bidang_instead_of_admins(): void
     {
         Http::fake([
             'gateway.billnesia.com/health' => Http::response(['status' => 'ok']),
@@ -169,10 +169,13 @@ class WhatsappNotificationTest extends TestCase
 
         Http::assertSent(function (Request $request): bool {
             return str_ends_with($request->url(), '/send')
-                && $request['nomor_penerima'] === '6281222222222'
+                && $request['nomor_penerima'] === '6281244444444'
                 && str_contains((string) $request['pesan'], 'Surat Tugas Baru')
                 && str_contains((string) $request['pesan'], 'Penugasan Pendampingan Sekolah');
         });
+
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/send')
+            && in_array((string) ($request['nomor_penerima'] ?? ''), ['6281222222222', self::GATEWAY_PHONE, '6281333333333'], true));
     }
 
     public function test_a_gateway_failure_does_not_prevent_the_letter_from_being_saved(): void

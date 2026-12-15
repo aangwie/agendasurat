@@ -364,6 +364,10 @@ class ApiLetterNumberRequestTest extends TestCase
                 && str_contains($message, 'Nomor Surat Tugas Anda Sudah Terbit')
                 && str_contains($message, $letter->fullCode());
         });
+
+        // Administrator yang menanggapi tidak menerima notifikasi surat baru.
+        Http::assertNotSent(fn (Request $sent): bool => str_ends_with($sent->url(), '/send')
+            && $sent['nomor_penerima'] === '6281222222222');
     }
 
     public function test_an_outgoing_letter_does_not_fulfil_a_task_request_via_the_api(): void

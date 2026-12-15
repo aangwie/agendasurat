@@ -193,9 +193,13 @@ class TaskLetterController extends Controller
             'bidang' => $validated['bidang'],
         ]);
 
-        $status = $this->statusMessage($letter, $this->notifier->notifyTaskLetter($letter));
-
         $fulfilled = $this->fulfilLetterNumberRequest($letter, $request->user(), $validated['request_id'] ?? null);
+
+        // Surat yang menanggapi permintaan nomor sudah diberitahukan ke bidang
+        // pemohon; jangan kirim notifikasi "surat baru" ke administrator.
+        $status = $this->statusMessage($letter, $fulfilled !== null
+            ? ['message' => '']
+            : $this->notifier->notifyTaskLetter($letter));
 
         if ($fulfilled !== null) {
             $status .= ' '.$fulfilled;

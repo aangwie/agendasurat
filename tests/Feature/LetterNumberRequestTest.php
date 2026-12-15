@@ -252,7 +252,7 @@ class LetterNumberRequestTest extends TestCase
             'letter_date' => '2026-01-12',
         ]);
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs(User::factory()->admin()->create(['phone' => '6281222222222']))
             ->post('/surat-keluar', [
                 'year' => 2026,
                 'month' => 1,
@@ -286,6 +286,10 @@ class LetterNumberRequestTest extends TestCase
                 && str_contains($message, 'Nomor Surat Keluar Anda Sudah Terbit')
                 && str_contains($message, $letter->fullCode());
         });
+
+        // Administrator yang menanggapi tidak menerima notifikasi surat baru.
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/send')
+            && $request['nomor_penerima'] === '6281222222222');
     }
 
     public function test_a_letter_without_a_matching_request_leaves_requests_pending(): void
@@ -727,7 +731,7 @@ class LetterNumberRequestTest extends TestCase
             'letter_date' => '2026-01-12',
         ]);
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs(User::factory()->admin()->create(['phone' => '6281222222222']))
             ->post('/surat-tugas', [
                 'year' => 2026,
                 'month' => 1,
@@ -762,6 +766,10 @@ class LetterNumberRequestTest extends TestCase
                 && str_contains($message, 'Nomor Surat Tugas Anda Sudah Terbit')
                 && str_contains($message, $letter->fullCode());
         });
+
+        // Administrator yang menanggapi tidak menerima notifikasi surat baru.
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/send')
+            && $request['nomor_penerima'] === '6281222222222');
     }
 
     public function test_an_outgoing_letter_does_not_fulfil_a_task_letter_request(): void

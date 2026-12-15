@@ -96,15 +96,20 @@ trait HandlesNumberedLetters
 
         $letter = $modelClass::create($data);
 
-        $notice = $notify($letter);
+        $fulfilled = $this->fulfilLetterNumberRequest($letter, $request);
+
+        // Surat keluar/surat tugas yang menanggapi permintaan nomor sudah
+        // diberitahukan ke bidang pemohon; jangan kirim notifikasi ke admin.
+        $notice = $fulfilled === null
+            ? $notify($letter)
+            : ['message' => null];
+
         $label = $this->numberedLabel($modelClass);
         $message = "{$label} {$letter->fullCode()} berhasil ditambahkan.";
 
         if (is_array($notice) && filled($notice['message'] ?? null)) {
             $message .= ' '.$notice['message'];
         }
-
-        $fulfilled = $this->fulfilLetterNumberRequest($letter, $request);
 
         if ($fulfilled !== null) {
             $message .= ' '.$fulfilled;
@@ -130,6 +135,11 @@ trait HandlesNumberedLetters
         $admin = $request->user();
 
         if ($admin === null || ! $admin->isAdmin()) {
+            return null;
+        }
+
+        // Hanya surat keluar & surat tugas yang memiliki antrean permintaan nomor.
+        if (! $letter instanceof OutgoingLetter && ! $letter instanceof TaskLetter) {
             return null;
         }
 
