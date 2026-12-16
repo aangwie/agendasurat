@@ -144,12 +144,19 @@ Route::prefix('v1')->group(function () {
         Route::delete('agenda/{agenda}', [AgendaController::class, 'destroy'])->name('api.agenda.destroy');
 
         // Jadwal kegiatan + notifikasi WhatsApp.
-        Route::get('jadwal-kegiatan/meta', [JadwalKegiatanController::class, 'meta'])->name('api.jadwal.meta');
         Route::get('jadwal-kegiatan', [JadwalKegiatanController::class, 'index'])->name('api.jadwal.index');
-        Route::post('jadwal-kegiatan', [JadwalKegiatanController::class, 'store'])->name('api.jadwal.store');
-        Route::get('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'show'])->name('api.jadwal.show');
-        Route::put('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'update'])->name('api.jadwal.update');
-        Route::delete('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'destroy'])->name('api.jadwal.destroy');
+
+        // Opsi pegawai & pengelolaan jadwal khusus administrator.
+        Route::middleware('admin')->group(function () {
+            Route::get('jadwal-kegiatan/meta', [JadwalKegiatanController::class, 'meta'])->name('api.jadwal.meta');
+            Route::post('jadwal-kegiatan', [JadwalKegiatanController::class, 'store'])->name('api.jadwal.store');
+            Route::put('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'update'])->name('api.jadwal.update');
+            Route::delete('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'destroy'])->name('api.jadwal.destroy');
+        });
+
+        Route::get('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'show'])
+            ->whereNumber('jadwal')
+            ->name('api.jadwal.show');
 
         Route::get('klasifikasi', [ClassificationController::class, 'index'])->name('api.klasifikasi.index');
         Route::get('kode-wilayah', [KodeWilayahController::class, 'index'])->name('api.kode-wilayah.index');

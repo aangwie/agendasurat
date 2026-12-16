@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
@@ -31,7 +32,7 @@ class ApiClient {
       return AppConfig.defaultBaseUrl;
     }
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      url = 'http://$url';
+      url = (kReleaseMode ? 'https://' : 'http://') + url;
     }
     while (url.endsWith('/')) {
       url = url.substring(0, url.length - 1);
@@ -70,6 +71,15 @@ class ApiClient {
     return uri.replace(queryParameters: params);
   }
 
+  /// Aplikasi rilis hanya boleh berbicara dengan server HTTPS.
+  void _ensureSecureTransport(Uri uri) {
+    if (kReleaseMode && uri.scheme != 'https') {
+      throw NetworkException(
+        'Server harus menggunakan HTTPS. Periksa alamat server aplikasi.',
+      );
+    }
+  }
+
   Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) {
     return _send('GET', path, query: query);
   }
@@ -97,6 +107,7 @@ class ApiClient {
     Map<String, String> files = const <String, String>{},
   }) async {
     final uri = buildUri(path);
+    _ensureSecureTransport(uri);
     final request = http.MultipartRequest(method, uri);
 
     request.headers['Accept'] = 'application/json';
@@ -164,6 +175,7 @@ class ApiClient {
     Object? body,
   }) async {
     final uri = buildUri(path, query);
+    _ensureSecureTransport(uri);
     final headers = <String, String>{'Accept': 'application/json'};
 
     if (body != null) {

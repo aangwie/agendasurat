@@ -10,9 +10,12 @@ use Illuminate\Support\Str;
 class BidangUserSeeder extends Seeder
 {
     /**
-     * Password yang sama untuk seluruh akun bidang.
+     * Password lama yang sebelumnya dipakai bersama oleh seluruh akun bidang.
+     *
+     * Nilai ini hanya dipakai untuk mendeteksi akun lama agar password-nya
+     * dapat diganti otomatis; password baru tidak pernah memakai nilai ini.
      */
-    public const PASSWORD = '@Dewisartika17';
+    private const LEGACY_PASSWORD = '@Dewisartika17';
 
     /**
      * Daftar bidang/subbagian beserta kode register-nya.
@@ -39,11 +42,15 @@ class BidangUserSeeder extends Seeder
     /**
      * Seed akun untuk setiap bidang/subbagian.
      *
-     * Non-destruktif: memakai updateOrCreate sehingga data pengguna lain
-     * tidak dihapus dan akun bidang hanya diperbarui bila sudah ada.
+     * Non-destruktif: memakai firstOrNew sehingga data pengguna lain tidak
+     * dihapus. Password hanya diisi untuk akun baru atau akun yang masih
+     * memakai password lama bersama; password yang sudah diubah pengguna
+     * tidak ditimpa.
      */
     public function run(): void
     {
+        $password = (string) config('seeding.bidang_password');
+        $generated = [];
         $created = 0;
         $updated = 0;
 
@@ -53,14 +60,23 @@ class BidangUserSeeder extends Seeder
 
             $user = User::query()->firstOrNew(['email' => $email]);
             $isNew = ! $user->exists;
+            $usesLegacyPassword = $user->exists && Hash::check(self::LEGACY_PASSWORD, (string) $user->password);
 
             $user->fill([
                 'name' => $bidang['name'],
                 'kode_bidang' => $bidang['code'],
-                'password' => Hash::make(self::PASSWORD),
-                'email_verified_at' => now(),
+                'email_verified_at' => $user->email_verified_at ?? now(),
                 'is_admin' => false,
             ]);
+
+            if ($isNew || $usesLegacyPassword) {
+                $plain = $password !== '' ? $password : Str::password(32);
+                $user->password = Hash::make($plain);
+
+                if ($password === '') {
+                    $generated[$email] = $plain;
+                }
+            }
 
             // Alias hanya diisi saat akun dibuat atau bila masih kosong, agar
             // perubahan manual dari menu Pengguna tidak tertimpa.
@@ -73,11 +89,18 @@ class BidangUserSeeder extends Seeder
             $isNew ? $created++ : $updated++;
         }
 
+        if ($generated !== []) {
+            $this->command?->warn('Password sementara akun bidang (simpan dan ganti setelah login pertama):');
+
+            foreach ($generated as $email => $plain) {
+                $this->command?->line("  - {$email}: {$plain}");
+            }
+        }
+
         $this->command?->info(sprintf(
-            'Akun bidang: %d dibuat, %d diperbarui (password: %s).',
+            'Akun bidang: %d dibuat, %d diperbarui.',
             $created,
             $updated,
-            self::PASSWORD,
         ));
 
         foreach (self::BIDANG as $bidang) {

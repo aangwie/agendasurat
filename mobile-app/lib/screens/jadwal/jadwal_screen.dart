@@ -151,6 +151,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final canManage = AppScope.of(context).session.user?.isAdmin == true;
 
     return Scaffold(
       appBar: AppBar(
@@ -194,11 +195,13 @@ class _JadwalScreenState extends State<JadwalScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _create,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Tambah'),
-      ),
+      floatingActionButton: canManage
+          ? FloatingActionButton.extended(
+              onPressed: _create,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Tambah'),
+            )
+          : null,
     );
   }
 

@@ -129,6 +129,19 @@ return [
 
     'attachment_public_url' => env('WHATSAPP_GATEWAY_PUBLIC_URL'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Masa Berlaku Tautan Publik
+    |--------------------------------------------------------------------------
+    |
+    | Tautan lampiran/lembar disposisi pada pesan WhatsApp memakai signed URL.
+    | Batas waktu ini mencegah tautan tetap dapat dibuka selamanya bila pesan
+    | diteruskan atau bocor. Nilai dalam hari.
+    |
+    */
+
+    'public_link_ttl_days' => max(1, (int) env('WHATSAPP_GATEWAY_PUBLIC_LINK_TTL_DAYS', 7)),
+
     'document_link_fallback' => (bool) env('WHATSAPP_GATEWAY_DOCUMENT_LINK_FALLBACK', true),
 
     'attachment_max_kb' => (int) env('WHATSAPP_GATEWAY_ATTACHMENT_MAX_KB', 8192),

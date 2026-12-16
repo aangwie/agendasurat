@@ -39,18 +39,26 @@ Aplikasi tata usaha digital untuk mencatat surat masuk, surat keluar, dan agenda
 - Halaman profil pengguna dan halaman penanda untuk modul yang belum tersedia.
 - Tema aksen **zinc & rose** dengan font Plus Jakarta Sans.
 
-## Akun demo
+## Akun awal
 
-| Email | Kata sandi | Peran |
-| --- | --- | --- |
-| `admin@agendasurat.test` | `password` | Administrator |
+Password akun awal **tidak disimpan di repository**. Sebelum menjalankan seeder,
+isi variabel berikut di `.env`:
 
-Akun dibuat melalui `DatabaseSeeder`. Ganti kata sandi sebelum dipakai di lingkungan nyata.
+```dotenv
+SEED_ADMIN_EMAIL=admin@agendasurat.test
+SEED_ADMIN_PASSWORD=password-kuat-anda
+BIDANG_SEED_PASSWORD=password-awal-bidang
+```
+
+Jika password dikosongkan, seeder membuat password acak dan menampilkannya sekali
+di console. Simpan password tersebut, lalu ganti setelah login pertama. Akun yang
+sudah memiliki password sendiri tidak diubah saat seeder dijalankan ulang.
 
 ### Akun bidang (BidangUserSeeder)
 
-Dibuat otomatis oleh `php artisan db:seed` (atau `--class=BidangUserSeeder`).
-Semua akun memakai kata sandi **`@Dewisartika17`** dan **bukan** administrator.
+Dibuat otomatis oleh `php artisan db:seed` (atau `--class=BidangUserSeeder`) dan
+**bukan** administrator. Gunakan `BIDANG_SEED_PASSWORD` atau password acak dari
+console; jangan memakai password yang sama untuk semua akun di produksi.
 
 | Kode Register | Bidang / Subbagian | Username |
 | --- | --- | --- |
@@ -77,7 +85,8 @@ npm run build               # atau: npm run dev
 php artisan serve
 ```
 
-Buka `http://localhost:8000`, lalu masuk menggunakan akun demo di atas.
+Buka `http://localhost:8000`, lalu masuk menggunakan akun yang dibuat seeder
+(lihat `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` atau password acak pada output console).
 
 > Proyek ini memakai MySQL dengan database `agendasurat` (lihat `.env`). Buat database tersebut terlebih dahulu, atau ubah ke SQLite dengan `DB_CONNECTION=sqlite` pada `.env`.
 
@@ -293,10 +302,12 @@ ke lembar disposisi. Tombol *Unggah Lampiran* tetap tersedia untuk menyimpan
 berkas lebih awal.
 
 Tautan lampiran pada pesan WhatsApp memakai **URL bertanda tangan**
-(`/surat-masuk/{id}/lampiran-umum?signature=...`) sehingga penerima disposisi
-dapat membuka berkasnya **tanpa login**. Tanpa tanda tangan yang sah, berkas
-tetap dilindungi (HTTP 403), dan tanda tangan dihitung dari URL relatif sehingga
-tetap sah pada domain publik maupun subdirektori.
+(`/surat-masuk/{id}/lampiran-umum?expires=...&signature=...`) sehingga penerima
+disposisi dapat membuka berkasnya **tanpa login**. Tautan memiliki masa berlaku
+(default 7 hari, atur lewat `WHATSAPP_GATEWAY_PUBLIC_LINK_TTL_DAYS`). Tanpa tanda
+tangan yang sah atau setelah kedaluwarsa, berkas tetap dilindungi (HTTP 403), dan
+tanda tangan dihitung dari URL relatif sehingga tetap sah pada domain publik
+maupun subdirektori.
 
 Bila surat belum memiliki lampiran (atau berkasnya hilang dari disk), pesan
 menautkan **lembar disposisi versi publik** (`/surat-masuk/{id}/cetak-umum`,

@@ -84,10 +84,12 @@
                     <button type="submit" class="btn btn-primary py-2.5">Cari</button>
                 </form>
 
-                <button type="button" data-jadwal-open="create" class="btn btn-primary">
-                    <x-icon name="plus" class="size-4" />
-                    Tambah Jadwal
-                </button>
+                @if ($canManageJadwal)
+                    <button type="button" data-jadwal-open="create" class="btn btn-primary">
+                        <x-icon name="plus" class="size-4" />
+                        Tambah Jadwal
+                    </button>
+                @endif
             </div>
         </section>
 
@@ -99,6 +101,8 @@
             </div>
         </section>
 
-        @include('jadwal._form')
+        @if ($canManageJadwal)
+            @include('jadwal._form')
+        @endif
     </div>
 </x-layouts.app>

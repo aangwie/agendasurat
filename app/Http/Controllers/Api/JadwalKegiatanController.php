@@ -158,8 +158,10 @@ class JadwalKegiatanController extends Controller
     /**
      * Hapus jadwal kegiatan beserta rencana notifikasinya.
      */
-    public function destroy(JadwalKegiatan $jadwal): JsonResponse
+    public function destroy(Request $request, JadwalKegiatan $jadwal): JsonResponse
     {
+        abort_unless($request->user()?->isAdmin() === true, 403);
+
         $acara = $jadwal->acara;
 
         $jadwal->delete();

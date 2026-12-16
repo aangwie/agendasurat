@@ -19,7 +19,8 @@ android {
 
     defaultConfig {
         applicationId = "id.go.agendasurat.mobile"
-        minSdk = flutter.minSdkVersion
+        // Rilis menyasar Android 7+; flutter_secure_storage juga butuh API 23+.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

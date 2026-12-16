@@ -43,7 +43,9 @@
                 <th scope="col" class="w-24 px-4 py-3 font-semibold">Jam</th>
                 <th scope="col" class="px-4 py-3 font-semibold">Tempat</th>
                 <th scope="col" class="px-4 py-3 font-semibold">Pegawai</th>
-                <th scope="col" class="w-28 px-4 py-3 text-center font-semibold">Aksi</th>
+                @if ($canManageJadwal)
+                    <th scope="col" class="w-28 px-4 py-3 text-center font-semibold">Aksi</th>
+                @endif
             </tr>
         </thead>
 
@@ -91,15 +93,17 @@
                         </div>
                     </td>
 
-                    <td class="px-4 py-3 align-top">
-                        <div class="flex items-center justify-center gap-1">
-                            @include('jadwal._actions', ['jadwal' => $jadwal])
-                        </div>
-                    </td>
+                    @if ($canManageJadwal)
+                        <td class="px-4 py-3 align-top">
+                            <div class="flex items-center justify-center gap-1">
+                                @include('jadwal._actions', ['jadwal' => $jadwal])
+                            </div>
+                        </td>
+                    @endif
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="px-6 py-14 text-center">
+                    <td colspan="{{ $canManageJadwal ? 7 : 6 }}" class="px-6 py-14 text-center">
                         <span class="mx-auto grid size-12 place-items-center rounded-full bg-zinc-100 text-zinc-400">
                             <x-icon name="bell" class="size-6" />
                         </span>
@@ -122,7 +126,7 @@
                                 <x-icon name="x-mark" class="size-4" />
                                 Bersihkan pencarian
                             </a>
-                        @else
+                        @elseif ($canManageJadwal)
                             <button type="button" class="btn btn-primary mt-4" data-jadwal-open="create">
                                 <x-icon name="plus" class="size-4" />
                                 Tambah Jadwal

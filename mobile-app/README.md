@@ -60,7 +60,7 @@ lib/
 │  ├─ api/                       # ApiClient (http) + ApiException
 │  ├─ config/app_config.dart     # nama aplikasi, alamat server bawaan
 │  ├─ state/                     # SessionController, AppServices, AppScope
-│  ├─ storage/session_store.dart # token & profil di SharedPreferences
+│  ├─ storage/session_store.dart # token di secure storage, profil di SharedPreferences
 │  ├─ theme/                     # AppColors & AppTheme (Material 3)
 │  ├─ utils/                     # format tanggal/angka Indonesia, JSON helper
 │  └─ widgets/                   # kartu, badge, statistik, pencarian, dsb.
@@ -72,7 +72,7 @@ lib/
 ## Prasyarat
 
 1. **Flutter SDK 3.24+** (Dart 3.5+) — `flutter doctor` harus hijau untuk Android.
-2. **Android SDK / emulator** atau perangkat Android dengan mode pengembang.
+2. **Android SDK / emulator** atau perangkat **Android 7 (API 24)+** dengan mode pengembang.
 3. Server Laravel Agenda Surat yang dapat diakses dari perangkat.
 
 ## 1. Siapkan backend
@@ -151,14 +151,12 @@ flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=https://a
 > `Unsupported class file major version`, arahkan Flutter ke JDK tersebut dengan
 > `flutter config --jdk-dir="C:\path\ke\jdk-21"`.
 
-### Akun demo
+### Akun awal
 
-| Email | Kata sandi | Peran |
-| --- | --- | --- |
-| `admin@agendasurat.test` | `password` | Administrator (bisa mencatat surat masuk) |
-
-Akun bidang lain hanya dapat **membaca** surat masuk. Data akun mengikuti `DatabaseSeeder`
-dan `BidangUserSeeder` pada proyek Laravel.
+Gunakan akun yang dibuat oleh `DatabaseSeeder`/`BidangUserSeeder` pada proyek
+Laravel. Password tidak disimpan di repository; lihat `SEED_ADMIN_PASSWORD`,
+`BIDANG_SEED_PASSWORD`, atau password acak pada output console saat seeding.
+Akun bidang hanya dapat **membaca** surat masuk.
 
 ## 3. Tema Material 3
 
@@ -220,8 +218,10 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
 
 - Token disimpan sebagai **hash SHA-256** di tabel `api_tokens` dan berlaku **90 hari**;
   logout menghapus token tersebut. Sesi web (cookie + CSRF) tidak terpengaruh.
-- `android:usesCleartextTraffic="true"` disediakan agar server pengembangan `http://` dapat
-  diakses. Untuk produksi gunakan **HTTPS** dan hapus atribut tersebut.
+- Di perangkat, token disimpan di **secure storage** (Android Keystore), bukan lagi
+  SharedPreferences sebagai teks biasa. Data non-sensitif tetap memakai SharedPreferences.
+- Build **release** hanya mengizinkan **HTTPS** (`usesCleartextTraffic="false"`). HTTP hanya
+  diaktifkan untuk build debug/profile agar server pengembangan lokal tetap dapat dipakai.
 - Modul **surat keluar, surat tugas, SK Kadis, jadwal kegiatan, pegawai, pengguna, dan
   profil instansi** hanya dapat diubah oleh akun yang berhak; administrator dapat mengelola
   seluruh data, sedangkan pengguna biasa dibatasi pada surat miliknya sendiri.
@@ -255,7 +255,7 @@ Setiap kali ada perubahan di sisi Android (`mobile-app/`) yang menghasilkan buil
 
 | Gejala | Penyebab & solusi |
 | --- | --- |
-| "Tidak dapat terhubung ke server" | Server hosting tidak berjalan atau jaringan perangkat bermasalah. Untuk pengujian lokal, build dengan `--dart-define=API_BASE_URL=http://10.0.2.2:8000` (emulator) atau IP LAN komputer. |
+| "Tidak dapat terhubung ke server" | Server hosting tidak berjalan atau jaringan perangkat bermasalah. Untuk pengujian lokal, jalankan build **debug/profile** dengan `--dart-define=API_BASE_URL=http://10.0.2.2:8000` (emulator) atau IP LAN komputer. Build release menolak HTTP dan wajib HTTPS. |
 | Respons 401 setelah beberapa lama | Token kedaluwarsa atau dihapus. Masuk kembali. |
 | Respons 403 saat mencatat surat masuk | Akun bukan admin/Subbag Umum (`408.37.01`). |
 | Lampiran 403/404 | Tautan kedaluwarsa (60 menit) atau berkas tidak ada. Segarkan rincian surat. |

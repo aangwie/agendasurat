@@ -70,7 +70,7 @@ class JadwalKegiatanTest extends TestCase
         $jadwal = JadwalKegiatan::factory()->create(['acara' => 'Monitoring Sekolah']);
         $jadwal->pegawais()->attach($pegawai);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->get('/jadwal-kegiatan')
             ->assertOk()
             ->assertSee('Jadwal Kegiatan')
@@ -93,7 +93,7 @@ class JadwalKegiatanTest extends TestCase
 
         $pegawai = $this->pegawai();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->post('/jadwal-kegiatan', $this->payload([$pegawai->id], [
                 'tanggal_kegiatan' => '2026-08-28',
             ]))
@@ -128,7 +128,7 @@ class JadwalKegiatanTest extends TestCase
 
         $pegawai = $this->pegawai();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->post('/jadwal-kegiatan', $this->payload([$pegawai->id], [
                 'tanggal_kegiatan' => '2026-08-31',
             ]))
@@ -161,7 +161,7 @@ class JadwalKegiatanTest extends TestCase
 
         $pegawai = $this->pegawai();
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->post('/jadwal-kegiatan', $this->payload([$pegawai->id], [
                 'tanggal_kegiatan' => '2026-08-27',
             ]))
@@ -251,7 +251,7 @@ class JadwalKegiatanTest extends TestCase
         $jadwal = JadwalKegiatan::factory()->create(['acara' => 'Acara Lama']);
         $jadwal->pegawais()->attach($pegawai);
 
-        $user = User::factory()->create();
+        $user = User::factory()->admin()->create();
 
         $this->actingAs($user)
             ->put("/jadwal-kegiatan/{$jadwal->id}", $this->payload([$pegawai->id], ['acara' => 'Acara Baru']))
@@ -270,9 +270,49 @@ class JadwalKegiatanTest extends TestCase
 
     public function test_at_least_one_pegawai_is_required(): void
     {
-        $this->actingAs(User::factory()->create())
+        $this->actingAs(User::factory()->admin()->create())
             ->post('/jadwal-kegiatan', $this->payload([]))
             ->assertSessionHasErrors('pegawai_ids')
             ->assertSessionHas('open_form', 'create');
+    }
+
+    public function test_non_admin_cannot_create_update_or_delete_schedules(): void
+    {
+        $pegawai = $this->pegawai();
+        $jadwal = JadwalKegiatan::factory()->create(['acara' => 'Acara Lama']);
+        $jadwal->pegawais()->attach($pegawai);
+
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post('/jadwal-kegiatan', $this->payload([$pegawai->id]))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->put("/jadwal-kegiatan/{$jadwal->id}", $this->payload([$pegawai->id], ['acara' => 'Acara Baru']))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->delete("/jadwal-kegiatan/{$jadwal->id}")
+            ->assertForbidden();
+
+        $this->assertSame('Acara Lama', $jadwal->fresh()->acara);
+        $this->assertDatabaseHas('jadwal_kegiatans', ['id' => $jadwal->id]);
+        $this->assertSame(0, JadwalNotifikasi::query()->count());
+    }
+
+    public function test_the_datatable_hides_management_controls_for_non_admin(): void
+    {
+        $pegawai = $this->pegawai();
+        $jadwal = JadwalKegiatan::factory()->create(['acara' => 'Monitoring Sekolah']);
+        $jadwal->pegawais()->attach($pegawai);
+
+        $this->actingAs(User::factory()->create())
+            ->get('/jadwal-kegiatan')
+            ->assertOk()
+            ->assertSee('Monitoring Sekolah')
+            ->assertDontSee('data-jadwal-modal', escape: false)
+            ->assertDontSee('data-jadwal-edit', escape: false)
+            ->assertDontSee('Tambah Jadwal');
     }
 }

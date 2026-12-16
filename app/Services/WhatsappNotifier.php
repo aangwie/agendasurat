@@ -641,10 +641,10 @@ class WhatsappNotifier
             ? 'surat-masuk.lampiran.umum'
             : 'surat-masuk.cetak.umum';
 
-        return $this->publicBaseUrl().URL::signedRoute(
+        return $this->publicBaseUrl().URL::temporarySignedRoute(
             $route,
+            now()->addDays((int) config('whatsapp-gateway.public_link_ttl_days', 7)),
             ['incomingLetter' => $letter],
-            null,
             false,
         );
     }

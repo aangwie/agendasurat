@@ -38,6 +38,8 @@ class JadwalKegiatanController extends Controller
             $perPage = self::DEFAULT_PER_PAGE;
         }
 
+        $canManageJadwal = $request->user()?->isAdmin() === true;
+
         $jadwals = JadwalKegiatan::query()
             ->with(['pegawais.user', 'user'])
             ->withCount('pegawais')
@@ -55,11 +57,11 @@ class JadwalKegiatanController extends Controller
             'totalJadwal' => JadwalKegiatan::query()->count(),
             'upcomingJadwal' => JadwalKegiatan::query()->whereDate('tanggal_kegiatan', '>=', today())->count(),
             'pendingNotifikasi' => $this->notifier->pendingCount(),
+            'canManageJadwal' => $canManageJadwal,
             // Pilihan pegawai untuk multiselect (dengan pencarian).
-            'pegawaiOptions' => Pegawai::query()
-                ->with('user')
-                ->orderBy('nama')
-                ->get(),
+            'pegawaiOptions' => $canManageJadwal
+                ? Pegawai::query()->with('user')->orderBy('nama')->get()
+                : collect(),
             'openForm' => session('open_form'),
             'openFormId' => session('open_form_id'),
         ];
@@ -136,8 +138,10 @@ class JadwalKegiatanController extends Controller
     /**
      * Hapus jadwal kegiatan beserta rencana notifikasinya.
      */
-    public function destroy(JadwalKegiatan $jadwal): RedirectResponse
+    public function destroy(Request $request, JadwalKegiatan $jadwal): RedirectResponse
     {
+        abort_unless($request->user()?->isAdmin() === true, 403);
+
         $acara = $jadwal->acara;
 
         $jadwal->delete();

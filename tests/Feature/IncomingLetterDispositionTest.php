@@ -237,6 +237,31 @@ class IncomingLetterDispositionTest extends TestCase
         $this->get(route('surat-masuk.lampiran.umum', $letter))->assertForbidden();
     }
 
+    public function test_the_public_link_expires_after_the_configured_ttl(): void
+    {
+        Storage::fake(IncomingLetter::ATTACHMENT_DISK);
+        config([
+            'whatsapp-gateway.attachment_public_url' => 'https://agenda.example.go.id',
+            'whatsapp-gateway.public_link_ttl_days' => 7,
+        ]);
+
+        $letter = IncomingLetter::create($this->payload([
+            'attachment_path' => 'incoming-letters/undangan-rapat.pdf',
+            'attachment_name' => 'undangan-rapat.pdf',
+        ]));
+
+        Storage::disk(IncomingLetter::ATTACHMENT_DISK)
+            ->put('incoming-letters/undangan-rapat.pdf', 'contoh isi lampiran');
+
+        $url = app(WhatsappNotifier::class)->publicUrl($letter);
+
+        $this->get($url)->assertOk();
+
+        $this->travel(8)->days();
+
+        $this->get($url)->assertForbidden();
+    }
+
     public function test_sending_the_disposition_with_a_new_file_stores_it_and_links_the_attachment(): void
     {
         Storage::fake(IncomingLetter::ATTACHMENT_DISK);
@@ -276,10 +301,11 @@ class IncomingLetterDispositionTest extends TestCase
 
         $publicUrl = app(WhatsappNotifier::class)->publicUrl($stored);
 
-        $this->assertStringContainsString(
-            'https://agenda.example.go.id/surat-masuk/'.$stored->id.'/lampiran-umum?signature=',
+        $this->assertStringStartsWith(
+            'https://agenda.example.go.id/surat-masuk/'.$stored->id.'/lampiran-umum?expires=',
             $publicUrl,
         );
+        $this->assertStringContainsString('signature=', $publicUrl);
         $this->assertStringNotContainsString('/cetak-umum', $publicUrl);
 
         Http::assertSent(function (Request $request) use ($publicUrl): bool {
@@ -337,10 +363,11 @@ class IncomingLetterDispositionTest extends TestCase
 
         $publicUrl = app(WhatsappNotifier::class)->publicUrl($letter->fresh());
 
-        $this->assertStringContainsString(
-            'https://agenda.example.go.id/surat-masuk/'.$letter->id.'/cetak-umum?signature=',
+        $this->assertStringStartsWith(
+            'https://agenda.example.go.id/surat-masuk/'.$letter->id.'/cetak-umum?expires=',
             $publicUrl,
         );
+        $this->assertStringContainsString('signature=', $publicUrl);
 
         // Penerima tetap dapat membuka lembar disposisi tanpa login (bukan 302 ke login).
         $response = $this->get($publicUrl);
@@ -367,7 +394,8 @@ class IncomingLetterDispositionTest extends TestCase
 
         $url = app(WhatsappNotifier::class)->publicUrl($letter);
 
-        $this->assertStringContainsString('/cetak-umum?signature=', $url);
+        $this->assertStringContainsString('/cetak-umum?expires=', $url);
+        $this->assertStringContainsString('signature=', $url);
         $this->get($url)->assertOk();
     }
 
@@ -485,10 +513,11 @@ class IncomingLetterDispositionTest extends TestCase
         $letterId = (int) $letter->id;
         $publicUrl = app(WhatsappNotifier::class)->publicUrl($letter->fresh());
 
-        $this->assertStringContainsString(
-            'https://agenda.example.go.id/surat-masuk/'.$letterId.'/lampiran-umum?signature=',
+        $this->assertStringStartsWith(
+            'https://agenda.example.go.id/surat-masuk/'.$letterId.'/lampiran-umum?expires=',
             $publicUrl,
         );
+        $this->assertStringContainsString('signature=', $publicUrl);
 
         Http::assertSent(function (Request $request) use ($publicUrl): bool {
             if ($request->url() !== 'http://gateway.billnesia.com/send') {

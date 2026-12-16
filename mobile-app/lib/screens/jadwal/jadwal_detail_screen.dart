@@ -113,25 +113,27 @@ class _JadwalDetailScreenState extends State<JadwalDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final canManage = AppScope.of(context).session.user?.isAdmin == true;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Detail Jadwal'),
         actions: <Widget>[
-          PopupMenuButton<String>(
-            tooltip: 'Aksi jadwal',
-            onSelected: (value) {
-              if (value == 'edit') {
-                _edit();
-              } else if (value == 'delete') {
-                _confirmDelete();
-              }
-            },
-            itemBuilder: (context) => const <PopupMenuEntry<String>>[
-              PopupMenuItem<String>(value: 'edit', child: Text('Ubah jadwal')),
-              PopupMenuItem<String>(value: 'delete', child: Text('Hapus jadwal')),
-            ],
-          ),
+          if (canManage)
+            PopupMenuButton<String>(
+              tooltip: 'Aksi jadwal',
+              onSelected: (value) {
+                if (value == 'edit') {
+                  _edit();
+                } else if (value == 'delete') {
+                  _confirmDelete();
+                }
+              },
+              itemBuilder: (context) => const <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(value: 'edit', child: Text('Ubah jadwal')),
+                PopupMenuItem<String>(value: 'delete', child: Text('Hapus jadwal')),
+              ],
+            ),
         ],
       ),
       body: SafeArea(

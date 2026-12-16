@@ -186,9 +186,13 @@ Route::middleware('auth')->group(function () {
 
     // Jadwal kegiatan + notifikasi WhatsApp (langsung & pengingat H-1).
     Route::get('jadwal-kegiatan', [JadwalKegiatanController::class, 'index'])->name('jadwal-kegiatan.index');
-    Route::post('jadwal-kegiatan', [JadwalKegiatanController::class, 'store'])->name('jadwal-kegiatan.store');
-    Route::put('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'update'])->name('jadwal-kegiatan.update');
-    Route::delete('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'destroy'])->name('jadwal-kegiatan.destroy');
+
+    // Pengelolaan jadwal (termasuk pengiriman notifikasi WhatsApp) khusus administrator.
+    Route::middleware('admin')->group(function () {
+        Route::post('jadwal-kegiatan', [JadwalKegiatanController::class, 'store'])->name('jadwal-kegiatan.store');
+        Route::put('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'update'])->name('jadwal-kegiatan.update');
+        Route::delete('jadwal-kegiatan/{jadwal}', [JadwalKegiatanController::class, 'destroy'])->name('jadwal-kegiatan.destroy');
+    });
     Route::get('klasifikasi', [LetterClassificationController::class, 'index'])->name('klasifikasi.index');
     Route::get('kode-wilayah', [KodeWilayahController::class, 'index'])->name('kode-wilayah.index');
 
