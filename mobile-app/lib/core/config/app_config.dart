@@ -3,8 +3,8 @@ class AppConfig {
   const AppConfig._();
 
   static const String appName = 'Agenda Surat';
-  static const String appVersion = '1.0.8';
-  static const int appVersionCode = 9;
+  static const String appVersion = '1.0.9';
+  static const int appVersionCode = 10;
   static const String tagline = 'Tata kelola surat & agenda kantor';
 
   /// Alamat server Laravel.

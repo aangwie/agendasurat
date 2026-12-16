@@ -137,9 +137,9 @@ Skrip tersebut membangun tiga APK sekaligus dan menyalinnya ke folder `releases/
 
 | Berkas | Arsitektur | Peruntukan |
 | --- | --- | --- |
-| `agenda-surat-1.0.8-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
-| `agenda-surat-1.0.8-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
-| `agenda-surat-1.0.8-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
+| `agenda-surat-1.0.9-armeabi-v7a.apk` | ARMv7 32-bit | Perangkat Android lama (umumnya Android 7) |
+| `agenda-surat-1.0.9-arm64-v8a.apk` | ARM64 64-bit | Perangkat Android modern (umumnya Android 8 ke atas) |
+| `agenda-surat-1.0.9-x86_64.apk` | x86_64 | Emulator Android / PC x86_64 |
 
 Perintah manual yang setara:
 
@@ -234,10 +234,10 @@ Semua endpoint berada di bawah `/api/v1` dan memerlukan header
 Setiap kali ada perubahan di sisi Android (`mobile-app/`) yang menghasilkan build baru,
 **wajib** menerapkan aturan ini:
 
-1. **Naikkan versi** — contoh: versi saat ini `1.0.8` (`versionCode 9`) → build berikutnya
-   `1.0.9` (`versionCode 10`). Jangan menimpa APK versi lama dengan build baru.
+1. **Naikkan versi** — contoh: versi saat ini `1.0.9` (`versionCode 10`) → build berikutnya
+   `1.0.10` (`versionCode 11`). Jangan menimpa APK versi lama dengan build baru.
 2. Perbarui versi secara sinkron di:
-   - `pubspec.yaml` (`version: 1.0.8+9`);
+   - `pubspec.yaml` (`version: 1.0.9+10`);
    - `lib/core/config/app_config.dart` (`appVersion` dan `appVersionCode`);
    - `../config/android.php` di proyek Laravel (`version`, `version_code`,
      `min_version_code`, serta nama berkas di `builds`);
