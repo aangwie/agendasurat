@@ -140,7 +140,7 @@ return [
     |
     */
 
-    'public_link_ttl_days' => max(1, (int) env('WHATSAPP_GATEWAY_PUBLIC_LINK_TTL_DAYS', 7)),
+    'public_link_ttl_days' => max(1, (int) env('WHATSAPP_GATEWAY_PUBLIC_LINK_TTL_DAYS', 25)),
 
     'document_link_fallback' => (bool) env('WHATSAPP_GATEWAY_DOCUMENT_LINK_FALLBACK', true),
 

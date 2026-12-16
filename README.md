@@ -304,7 +304,7 @@ berkas lebih awal.
 Tautan lampiran pada pesan WhatsApp memakai **URL bertanda tangan**
 (`/surat-masuk/{id}/lampiran-umum?expires=...&signature=...`) sehingga penerima
 disposisi dapat membuka berkasnya **tanpa login**. Tautan memiliki masa berlaku
-(default 7 hari, atur lewat `WHATSAPP_GATEWAY_PUBLIC_LINK_TTL_DAYS`). Tanpa tanda
+(default 25 hari, atur lewat `WHATSAPP_GATEWAY_PUBLIC_LINK_TTL_DAYS`). Tanpa tanda
 tangan yang sah atau setelah kedaluwarsa, berkas tetap dilindungi (HTTP 403), dan
 tanda tangan dihitung dari URL relatif sehingga tetap sah pada domain publik
 maupun subdirektori.

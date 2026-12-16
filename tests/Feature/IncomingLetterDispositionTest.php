@@ -242,7 +242,7 @@ class IncomingLetterDispositionTest extends TestCase
         Storage::fake(IncomingLetter::ATTACHMENT_DISK);
         config([
             'whatsapp-gateway.attachment_public_url' => 'https://agenda.example.go.id',
-            'whatsapp-gateway.public_link_ttl_days' => 7,
+            'whatsapp-gateway.public_link_ttl_days' => 25,
         ]);
 
         $letter = IncomingLetter::create($this->payload([
@@ -257,9 +257,9 @@ class IncomingLetterDispositionTest extends TestCase
 
         $this->get($url)->assertOk();
 
-        $this->travel(8)->days();
-
-        $this->get($url)->assertForbidden();
+        $this->travelTo(now()->addDays(26), function () use ($url): void {
+            $this->get($url)->assertForbidden();
+        });
     }
 
     public function test_sending_the_disposition_with_a_new_file_stores_it_and_links_the_attachment(): void
